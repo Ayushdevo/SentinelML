@@ -23,6 +23,7 @@ def test_finite_shap_produces_normalized_feature_importance(tmp_path, monkeypatc
 
     class FakeModel:
         feature_names_in_ = ["a", "b"]
+        classes_ = [0, 1]
 
     class FakeExplainer:
         def __init__(self, model):

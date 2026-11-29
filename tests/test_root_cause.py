@@ -17,6 +17,7 @@ def test_nonfinite_shap_values_fail_before_report_write(tmp_path, monkeypatch):
 
     class FakeModel:
         feature_names_in_ = ["signal"]
+        classes_ = [0, 1]
 
     class FakeExplainer:
         def __init__(self, model):
