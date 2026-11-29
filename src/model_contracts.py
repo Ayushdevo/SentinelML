@@ -4,8 +4,8 @@ from numbers import Real
 
 def positive_class_index(model):
     try:
-        classes = list(getattr(model, "classes_", (0, 1)))
-    except TypeError as exc:
+        classes = list(model.classes_)
+    except (AttributeError, TypeError) as exc:
         raise ValueError("Model must expose binary churn classes 0 and 1") from exc
     if (
         len(classes) != 2
