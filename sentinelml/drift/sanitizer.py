@@ -33,8 +33,8 @@ class DataSanitizer:
         clean, _ = DataSanitizer.sanitize_arrays(data, data)
         scale = np.max(np.abs(clean))
         if scale == 0:
-            return tolerance > 0
+            return True
         normalized_std = np.std(clean / scale)
         if normalized_std == 0:
-            return tolerance > 0
+            return True
         return bool(normalized_std * scale < tolerance)
