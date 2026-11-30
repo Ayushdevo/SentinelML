@@ -13,7 +13,7 @@ def compute_ks_drift(baseline: np.ndarray, current: np.ndarray, threshold: float
         raise ValueError("threshold must be finite and strictly between zero and one")
     base, curr = DataSanitizer.sanitize_arrays(baseline, current)
     result = ks_2samp(base, curr, alternative="two-sided", method="auto")
-    critical_value = np.sqrt(-0.5 * np.log(threshold / 2)) * np.sqrt(
+    critical_value = np.sqrt(-0.5 * (np.log(threshold) - np.log(2.0))) * np.sqrt(
         (len(base) + len(curr)) / (len(base) * len(curr))
     )
     return {
