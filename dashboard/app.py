@@ -23,8 +23,16 @@ def load_json(path):
         return json.load(file)
 
 
-@st.cache_data
-def load_data():
+def report_version(path):
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return stat.st_mtime_ns, stat.st_ino, stat.st_size
+
+
+@st.cache_data(max_entries=8)
+def load_data(report_versions):
     required = (HEALTH_PATH, DRIFT_PATH, ROOT_CAUSE_PATH, PRODUCTION_PATH)
     missing = [str(path) for path in required if not path.exists()]
     if missing:
@@ -41,7 +49,11 @@ def load_data():
 
 
 try:
-    health, drift, root_cause, production = load_data()
+    report_versions = tuple(
+        report_version(path)
+        for path in (HEALTH_PATH, DRIFT_PATH, ROOT_CAUSE_PATH, PRODUCTION_PATH)
+    )
+    health, drift, root_cause, production = load_data(report_versions)
 except (FileNotFoundError, ValueError) as exc:
     st.error(str(exc))
     st.stop()
