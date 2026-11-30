@@ -24,8 +24,11 @@ def calculate_psi(expected, actual, bins=10):
     PSI >= 0.25 -> Significant drift
     """
 
-    expected = np.asarray(expected, dtype=float)
-    actual = np.asarray(actual, dtype=float)
+    expected, actual = np.asarray(expected), np.asarray(actual)
+    if np.iscomplexobj(expected) or np.iscomplexobj(actual):
+        raise ValueError("PSI samples must be real-valued")
+    expected = expected.astype(float, copy=False)
+    actual = actual.astype(float, copy=False)
     if expected.ndim != 1 or actual.ndim != 1:
         raise ValueError("PSI samples must be one-dimensional")
     if not len(expected) or not len(actual):
