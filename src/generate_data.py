@@ -83,6 +83,10 @@ def create_production_data(reference):
 
     if reference.empty:
         raise ValueError("Cannot simulate production data from an empty reference frame")
+    required = {"monthly_charges", "usage_hours", "support_calls", "engagement_score"}
+    missing = sorted(required - set(reference.columns))
+    if missing:
+        raise ValueError(f"Production simulation is missing features: {', '.join(missing)}")
     production = reference.sample(
         n=2500,
         replace=True,
