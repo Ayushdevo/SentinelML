@@ -4,6 +4,7 @@ from src.anomaly_detector import analyze_production
 from src.root_cause import analyze_root_causes
 from src.retraining_engine import calculate_health
 from src.train import train
+from src.artifacts import write_csv_atomic
 
 from pathlib import Path
 
@@ -36,15 +37,8 @@ def main():
             dataset.iloc[7500:]
         )
 
-        reference.to_csv(
-            reference_path,
-            index=False,
-        )
-
-        production.to_csv(
-            production_path,
-            index=False,
-        )
+        write_csv_atomic(reference_path, reference)
+        write_csv_atomic(production_path, production)
 
         print("Datasets generated.")
 

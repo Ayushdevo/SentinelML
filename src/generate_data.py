@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 from pathlib import Path
 from sklearn.datasets import make_classification
+from src.artifacts import write_csv_atomic
 
 
 RANDOM_STATE = 42
@@ -125,8 +126,8 @@ if __name__ == "__main__":
     reference = dataset.iloc[:7500].copy()
     production = create_production_data(dataset.iloc[7500:])
 
-    reference.to_csv(DATA_DIR / "reference.csv", index=False)
-    production.to_csv(DATA_DIR / "production.csv", index=False)
+    write_csv_atomic(DATA_DIR / "reference.csv", reference)
+    write_csv_atomic(DATA_DIR / "production.csv", production)
 
     print("SentinelML datasets generated.")
     print(f"Reference samples:  {len(reference)}")
