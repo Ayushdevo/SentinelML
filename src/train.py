@@ -1,4 +1,5 @@
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import joblib
 import numpy as np
@@ -87,10 +88,13 @@ def train():
 
     MODEL_DIR.mkdir(exist_ok=True)
 
-    joblib.dump(model, MODEL_DIR / "baseline_model.joblib")
-    model.get_booster().save_model(
-        MODEL_DIR / "baseline_model.json"
-    )
+    with TemporaryDirectory(dir=MODEL_DIR, prefix=".baseline-") as staging:
+        checkpoint = Path(staging) / "baseline_model.joblib"
+        booster = Path(staging) / "baseline_model.json"
+        joblib.dump(model, checkpoint)
+        model.get_booster().save_model(booster)
+        booster.replace(MODEL_DIR / booster.name)
+        checkpoint.replace(MODEL_DIR / checkpoint.name)
     write_json_atomic(MODEL_DIR / "baseline_metrics.json", metrics)
 
     print("\nSentinelML baseline model trained\n")
