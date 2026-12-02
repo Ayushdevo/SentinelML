@@ -396,10 +396,10 @@ python -m pip install -r requirements.txt
 # 🏗️ Generate Dataset
 
 ```bash
-python src/generate_data.py
+python -m src.generate_data
 ```
 
-This generates:
+Run these commands from the repository root. This generates:
 
 ```text
 data/reference.csv
@@ -413,7 +413,7 @@ Production data intentionally contains feature-distribution shifts to test Senti
 # 🤖 Train Baseline Model
 
 ```bash
-python src/train.py
+python -m src.train
 ```
 
 The trained model and baseline metrics are stored inside:
@@ -427,7 +427,7 @@ models/
 # 🔎 Run Drift Detection
 
 ```bash
-python src/drift_detector.py
+python -m src.drift_detector
 ```
 
 The resulting monitoring report is written to:
@@ -441,7 +441,7 @@ models/drift_report.json
 # 🚨 Run Anomaly & Uncertainty Analysis
 
 ```bash
-python src/anomaly_detector.py
+python -m src.anomaly_detector
 ```
 
 Results are stored in:
@@ -455,7 +455,7 @@ models/production_analysis.csv
 # 🔬 Run Root-Cause Analysis
 
 ```bash
-python src/root_cause.py
+python -m src.root_cause
 ```
 
 The SHAP report is stored in:
@@ -469,7 +469,7 @@ models/root_cause_report.json
 # 🩺 Calculate Model Health
 
 ```bash
-python src/retraining_engine.py
+python -m src.retraining_engine
 ```
 
 The model-health report is stored in:
