@@ -1,10 +1,9 @@
-import json
 import math
 from numbers import Real
 from pathlib import Path
 
 import pandas as pd
-from src.artifacts import write_json_atomic
+from src.artifacts import read_json, write_json_atomic
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -14,15 +13,10 @@ PRODUCTION_PATH = PROJECT_ROOT / "models" / "production_analysis.csv"
 OUTPUT_PATH = PROJECT_ROOT / "models" / "model_health_report.json"
 
 
-def load_json(path):
-    with open(path, "r", encoding="utf-8") as file:
-        return json.load(file)
-
-
 def calculate_health():
 
-    drift_report = load_json(DRIFT_PATH)
-    root_cause_report = load_json(ROOT_CAUSE_PATH)
+    drift_report = read_json(DRIFT_PATH)
+    root_cause_report = read_json(ROOT_CAUSE_PATH)
     production = pd.read_csv(PRODUCTION_PATH)
 
     total = len(production)

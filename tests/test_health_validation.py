@@ -33,3 +33,12 @@ def test_invalid_health_input_is_rejected(tmp_path, monkeypatch, column, value, 
     with pytest.raises(ValueError, match=expected):
         engine.calculate_health()
     assert not output.exists()
+
+
+@pytest.mark.parametrize("invalid_property", ['"ignored": NaN', '"ignored": 1e999'])
+def test_health_pipeline_rejects_nonfinite_report_json(tmp_path, monkeypatch, invalid_property):
+    drift = tmp_path / "drift.json"
+    drift.write_text("{" + invalid_property + "}", encoding="utf-8")
+    monkeypatch.setattr(engine, "DRIFT_PATH", drift)
+    with pytest.raises(ValueError, match="Nonfinite JSON number"):
+        engine.calculate_health()
