@@ -62,10 +62,24 @@ def _finite_json_float(value):
     return number
 
 
+def _unique_json_object(pairs):
+    payload = {}
+    for key, value in pairs:
+        if key in payload:
+            raise ValueError(f"Duplicate JSON property: {key}")
+        payload[key] = value
+    return payload
+
+
 def read_json(path):
-    """Read UTF-8 report JSON, rejecting nonfinite constants and float overflow."""
+    """Read UTF-8 report JSON, rejecting ambiguous keys and nonfinite numbers."""
     with open(path, "r", encoding="utf-8") as file:
         try:
-            return json.load(file, parse_constant=_reject_json_constant, parse_float=_finite_json_float)
+            return json.load(
+                file,
+                parse_constant=_reject_json_constant,
+                parse_float=_finite_json_float,
+                object_pairs_hook=_unique_json_object,
+            )
         except RecursionError as exc:
             raise ValueError("Report JSON is nested too deeply") from exc
