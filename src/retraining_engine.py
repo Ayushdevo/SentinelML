@@ -2,6 +2,7 @@ import math
 from numbers import Real
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from src.artifacts import read_json, write_json_atomic
 
@@ -34,10 +35,12 @@ def calculate_health():
     if not production["prediction_risk"].isin({"LOW", "MEDIUM", "HIGH"}).all():
         raise ValueError("Production prediction_risk contains unknown or missing labels")
 
-    expected_risk = production.apply(
-        lambda row: "HIGH" if row["is_anomaly"] and row["high_uncertainty"]
-        else "MEDIUM" if row["is_anomaly"] or row["high_uncertainty"] else "LOW",
-        axis=1,
+    anomaly = production["is_anomaly"].eq(1)
+    uncertain = production["high_uncertainty"].eq(1)
+    expected_risk = np.select(
+        [anomaly & uncertain, anomaly | uncertain],
+        ["HIGH", "MEDIUM"],
+        default="LOW",
     )
     if not production["prediction_risk"].eq(expected_risk).all():
         raise ValueError("Production risk labels are inconsistent with anomaly and uncertainty flags")
