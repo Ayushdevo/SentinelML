@@ -14,10 +14,17 @@ PRODUCTION_PATH = PROJECT_ROOT / "models" / "production_analysis.csv"
 OUTPUT_PATH = PROJECT_ROOT / "models" / "model_health_report.json"
 
 
+def read_monitoring_report(path, label):
+    try:
+        return read_json(path)
+    except ValueError as exc:
+        raise ValueError(f"{label}: {exc}") from exc
+
+
 def calculate_health():
 
-    drift_report = read_json(DRIFT_PATH)
-    root_cause_report = read_json(ROOT_CAUSE_PATH)
+    drift_report = read_monitoring_report(DRIFT_PATH, "Drift report")
+    root_cause_report = read_monitoring_report(ROOT_CAUSE_PATH, "Root-cause contributions report")
     production = pd.read_csv(PRODUCTION_PATH)
 
     total = len(production)
