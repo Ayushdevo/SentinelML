@@ -80,12 +80,16 @@ def build_dataset(n_samples=10000, *, seed=RANDOM_STATE):
     return df
 
 
-def create_production_data(reference):
+def create_production_data(reference, *, n_samples=2500, seed=100):
     """
     Simulate a future production population where customer
     behaviour has changed.
     """
 
+    if isinstance(n_samples, bool) or not isinstance(n_samples, Integral) or n_samples <= 0:
+        raise ValueError("production n_samples must be a positive integer")
+    if isinstance(seed, bool) or not isinstance(seed, Integral) or not 0 <= seed < 2**32:
+        raise ValueError("seed must be an integer from 0 through 4294967295")
     if reference.empty:
         raise ValueError("Cannot simulate production data from an empty reference frame")
     required = {"monthly_charges", "usage_hours", "support_calls", "engagement_score"}
@@ -93,12 +97,12 @@ def create_production_data(reference):
     if missing:
         raise ValueError(f"Production simulation is missing features: {', '.join(missing)}")
     production = reference.sample(
-        n=2500,
+        n=int(n_samples),
         replace=True,
-        random_state=100,
+        random_state=int(seed),
     ).copy()
 
-    rng = np.random.default_rng(100)
+    rng = np.random.default_rng(int(seed))
 
     # Intentional distribution shifts.
     production["monthly_charges"] += rng.normal(
