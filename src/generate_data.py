@@ -1,3 +1,6 @@
+import argparse
+from numbers import Integral
+
 import numpy as np
 import pandas as pd
 from pathlib import Path
@@ -10,18 +13,20 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = PROJECT_ROOT / "data"
 
 
-def build_dataset(n_samples=10000):
-    if isinstance(n_samples, bool) or not isinstance(n_samples, int) or n_samples < 10:
+def build_dataset(n_samples=10000, *, seed=RANDOM_STATE):
+    if isinstance(n_samples, bool) or not isinstance(n_samples, Integral) or n_samples < 10:
         raise ValueError("n_samples must be an integer of at least 10")
+    if isinstance(seed, bool) or not isinstance(seed, Integral) or not 0 <= seed < 2**32:
+        raise ValueError("seed must be an integer from 0 through 4294967295")
     X, y = make_classification(
-        n_samples=n_samples,
+        n_samples=int(n_samples),
         n_features=8,
         n_informative=6,
         n_redundant=1,
         n_clusters_per_class=2,
         weights=[0.72, 0.28],
         class_sep=1.2,
-        random_state=RANDOM_STATE,
+        random_state=int(seed),
     )
 
     columns = [
