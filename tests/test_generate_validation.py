@@ -39,3 +39,21 @@ def test_rejects_invalid_production_sizes(bad):
     from src.generate_data import create_production_data
     with pytest.raises(ValueError, match="production n_samples"):
         create_production_data(build_dataset(30), n_samples=bad)
+
+
+def test_small_demo_writes_both_requested_partitions(tmp_path):
+    import pandas as pd
+    from src.generate_data import main
+    main(["--output-dir", str(tmp_path), "--population", "30", "--reference-size", "20", "--production-size", "5"])
+    reference = pd.read_csv(tmp_path / "reference.csv")
+    production = pd.read_csv(tmp_path / "production.csv")
+    assert (len(reference), len(production)) == (20, 5)
+    assert list(reference.columns) == list(production.columns)
+
+
+def test_cli_refuses_an_empty_production_source(tmp_path):
+    from src.generate_data import main
+    with pytest.raises(SystemExit) as exc:
+        main(["--output-dir", str(tmp_path), "--population", "30", "--reference-size", "30"])
+    assert exc.value.code == 2
+    assert not list(tmp_path.iterdir())

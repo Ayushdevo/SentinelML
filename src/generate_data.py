@@ -131,18 +131,33 @@ def create_production_data(reference, *, n_samples=2500, seed=100):
     return production
 
 
-if __name__ == "__main__":
-    DATA_DIR.mkdir(exist_ok=True)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Generate synthetic monitoring demo inputs.")
+    parser.add_argument("--output-dir", type=Path, default=DATA_DIR)
+    parser.add_argument("--population", type=int, default=10000)
+    parser.add_argument("--reference-size", type=int, default=7500)
+    parser.add_argument("--production-size", type=int, default=2500)
+    parser.add_argument("--seed", type=int, default=RANDOM_STATE)
+    parser.add_argument("--production-seed", type=int, default=100)
+    args = parser.parse_args(argv)
+    if not 0 < args.reference_size < args.population:
+        parser.error("--reference-size must be positive and smaller than --population")
+    try:
+        dataset = build_dataset(args.population, seed=args.seed)
+        reference = dataset.iloc[:args.reference_size].copy()
+        production = create_production_data(dataset.iloc[args.reference_size:],
+                                            n_samples=args.production_size, seed=args.production_seed)
+    except ValueError as exc:
+        parser.error(str(exc))
 
-    dataset = build_dataset()
-
-    reference = dataset.iloc[:7500].copy()
-    production = create_production_data(dataset.iloc[7500:])
-
-    write_csv_atomic(DATA_DIR / "reference.csv", reference)
-    write_csv_atomic(DATA_DIR / "production.csv", production)
+    write_csv_atomic(args.output_dir / "reference.csv", reference)
+    write_csv_atomic(args.output_dir / "production.csv", production)
 
     print("SentinelML datasets generated.")
     print(f"Reference samples:  {len(reference)}")
     print(f"Production samples: {len(production)}")
     print(f"Churn rate: {reference['churn'].mean():.2%}")
+
+
+if __name__ == "__main__":
+    main()

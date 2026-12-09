@@ -643,3 +643,13 @@ Portfolio: **www.ayushtiwari.tech**
 ## ⭐ SentinelML
 
 > Detect drift. Identify risky predictions. Understand why. Know when to retrain.
+
+### Generate a small, isolated monitoring dataset
+
+From the repository root:
+
+```sh
+python -m src.generate_data --output-dir /tmp/sentinel-demo --population 120 --reference-size 80 --production-size 20
+```
+
+This writes two synthetic CSVs to the chosen directory instead of overwriting the repository's demo CSVs. Production rows are resampled only from the population outside the reference partition. Use `--seed` and `--production-seed` to reproduce or vary the two stages independently.
