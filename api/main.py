@@ -26,6 +26,14 @@ app = FastAPI(
     version="1.0.0",
 )
 
+@app.middleware("http")
+async def prevent_stale_results(request, call_next):
+    response = await call_next(request)
+    if request.url.path in {"/predict", "/predict/batch", "/health", "/metrics", "/ready"}:
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 logger = logging.getLogger(__name__)
 
 
