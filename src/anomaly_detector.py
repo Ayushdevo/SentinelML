@@ -80,7 +80,10 @@ def analyze_production():
     # ----------------------------
     # 3. Model predictions
     # ----------------------------
-    class_probabilities = np.asarray(model.predict_proba(X_production), dtype=float)
+    class_probabilities = np.asarray(model.predict_proba(X_production))
+    if class_probabilities.dtype.kind not in "iuf":
+        raise ValueError("Model returned invalid class probabilities")
+    class_probabilities = class_probabilities.astype(float, copy=False)
     if (
         class_probabilities.shape != (len(production), 2)
         or not np.isfinite(class_probabilities).all()
