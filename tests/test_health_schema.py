@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -24,7 +25,7 @@ def client(tmp_path, monkeypatch):
     model.touch()
     monkeypatch.setattr(main, "MODEL_PATH", model)
     monkeypatch.setattr(main, "HEALTH_PATH", tmp_path / "health.json")
-    monkeypatch.setattr(main, "load_model", lambda: object())
+    monkeypatch.setattr(main, "load_model", lambda: SimpleNamespace(classes_=[0, 1]))
     return TestClient(main.app)
 
 

@@ -172,7 +172,12 @@ def readiness():
     if missing:
         raise HTTPException(status_code=503, detail={"missing_artifacts": missing})
     model_health()
-    load_model()
+    model = load_model()
+    try:
+        positive_class_index(model)
+        model_feature_order(model, PredictionRequest.model_fields)
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"status": "ready"}
 
 
