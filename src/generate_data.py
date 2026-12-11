@@ -146,6 +146,8 @@ def create_production_data(reference, *, n_samples=2500, seed=100):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Generate synthetic monitoring demo inputs.")
+    parser.add_argument("--overwrite", action="store_true",
+                        help="Replace existing reference and production CSV files")
     parser.add_argument("--output-dir", type=Path, default=DATA_DIR)
     parser.add_argument("--population", type=int, default=10000)
     parser.add_argument("--reference-size", type=int, default=7500)
@@ -153,6 +155,9 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, default=RANDOM_STATE)
     parser.add_argument("--production-seed", type=int, default=100)
     args = parser.parse_args(argv)
+    if not args.overwrite and any((args.output_dir / name).exists()
+                                  for name in ("reference.csv", "production.csv")):
+        parser.error("Dataset output already exists; use --overwrite to replace it")
     if not 0 < args.reference_size < args.population:
         parser.error("--reference-size must be positive and smaller than --population")
     try:

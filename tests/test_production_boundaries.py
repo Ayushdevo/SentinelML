@@ -30,3 +30,14 @@ def test_shifted_demo_values_remain_in_physical_ranges():
 def test_resampled_production_rows_have_unique_positional_indices():
     result = create_production_data(build_dataset(20), n_samples=100)
     assert result.index.equals(pd.RangeIndex(100))
+
+
+def test_generator_requires_explicit_overwrite(tmp_path):
+    from src.generate_data import main
+    path = tmp_path / "reference.csv"
+    path.write_text("keep me")
+    with pytest.raises(SystemExit) as exc:
+        main(["--output-dir", str(tmp_path)])
+    assert exc.value.code == 2
+    assert path.read_text() == "keep me"
+    assert not (tmp_path / "production.csv").exists()

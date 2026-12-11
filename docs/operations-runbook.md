@@ -59,3 +59,5 @@ Do not coerce or silently drop unexpected features. Reconcile the data/model fea
 ## Retraining
 
 Treat a retraining recommendation as an escalation for review. Validate candidate models against labeled holdout data and regression checks before any deployment decision.
+
+Dataset generation refuses to replace existing CSV inputs by default. Pass `python -m src.generate_data --overwrite` only when intentionally regenerating both datasets.
