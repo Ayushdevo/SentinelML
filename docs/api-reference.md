@@ -74,3 +74,5 @@ Health, readiness, and metrics report readers require valid UTF-8 JSON. Invalid
 encoding, nonstandard NaN/Infinity constants, and JSON numbers that overflow a
 finite floating-point value return HTTP 503 with an unreadable-report error.
 Ordinary strings containing words such as "NaN" remain valid JSON data.
+
+Prediction features must be JSON numbers. Boolean values and numeric strings are rejected with HTTP 422. Integer-valued measurements are accepted.

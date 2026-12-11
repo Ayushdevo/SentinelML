@@ -89,7 +89,7 @@ load_model.cache_clear = _load_model_version.cache_clear
 
 
 class PredictionRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
     tenure: float
     monthly_charges: float
     usage_hours: float
