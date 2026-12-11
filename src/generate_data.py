@@ -96,6 +96,12 @@ def create_production_data(reference, *, n_samples=2500, seed=100):
     missing = sorted(required - set(reference.columns))
     if missing:
         raise ValueError(f"Production simulation is missing features: {', '.join(missing)}")
+    for feature in sorted(required):
+        values = reference[feature]
+        if (not pd.api.types.is_numeric_dtype(values.dtype)
+                or pd.api.types.is_complex_dtype(values.dtype)
+                or not np.isfinite(values.to_numpy(dtype=float)).all()):
+            raise ValueError(f"Production source feature {feature} must be finite and real numeric")
     production = reference.sample(
         n=int(n_samples),
         replace=True,
