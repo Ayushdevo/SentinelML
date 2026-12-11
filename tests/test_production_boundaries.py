@@ -9,3 +9,10 @@ def test_shifted_features_require_finite_real_values(value):
     frame["usage_hours"] = value
     with pytest.raises(ValueError, match="finite and real"):
         create_production_data(frame, n_samples=5)
+
+
+def test_duplicate_source_columns_fail_before_sampling():
+    frame = build_dataset(20)
+    frame = pd.concat([frame, frame[["usage_hours"]]], axis=1)
+    with pytest.raises(ValueError, match="unique"):
+        create_production_data(frame, n_samples=5)

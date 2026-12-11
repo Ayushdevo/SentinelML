@@ -92,6 +92,8 @@ def create_production_data(reference, *, n_samples=2500, seed=100):
         raise ValueError("seed must be an integer from 0 through 4294967295")
     if reference.empty:
         raise ValueError("Cannot simulate production data from an empty reference frame")
+    if not reference.columns.is_unique:
+        raise ValueError("Production source columns must be unique")
     required = {"monthly_charges", "usage_hours", "support_calls", "engagement_score"}
     missing = sorted(required - set(reference.columns))
     if missing:
