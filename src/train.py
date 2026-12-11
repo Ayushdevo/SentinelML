@@ -86,7 +86,7 @@ def train():
         ),
     }
 
-    MODEL_DIR.mkdir(exist_ok=True)
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
     with TemporaryDirectory(dir=MODEL_DIR, prefix=".baseline-") as staging:
         checkpoint = Path(staging) / "baseline_model.joblib"
