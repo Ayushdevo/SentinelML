@@ -25,3 +25,8 @@ def test_shifted_demo_values_remain_in_physical_ranges():
     result = create_production_data(frame, n_samples=100)
     assert result["engagement_score"].between(0, 100).all()
     assert (result[["monthly_charges", "usage_hours", "support_calls"]] >= 0).all().all()
+
+
+def test_resampled_production_rows_have_unique_positional_indices():
+    result = create_production_data(build_dataset(20), n_samples=100)
+    assert result.index.equals(pd.RangeIndex(100))

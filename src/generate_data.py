@@ -108,7 +108,7 @@ def create_production_data(reference, *, n_samples=2500, seed=100):
         n=int(n_samples),
         replace=True,
         random_state=int(seed),
-    ).copy()
+    ).reset_index(drop=True).copy()
 
     rng = np.random.default_rng(int(seed))
 
