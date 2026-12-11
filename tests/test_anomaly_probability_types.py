@@ -15,3 +15,12 @@ def test_analysis_rejects_coerced_model_probabilities(monkeypatch, value):
     monkeypatch.setattr(module.joblib, "load", lambda _: Model())
     with pytest.raises(ValueError, match="invalid class probabilities"):
         module.analyze_production()
+
+
+@pytest.mark.parametrize("features", [[], ["x", "x"]])
+def test_analysis_rejects_empty_or_duplicate_model_features(monkeypatch, features):
+    from types import SimpleNamespace
+    monkeypatch.setattr(module.pd, "read_csv", lambda _: pd.DataFrame({"x": [1., 2.]}))
+    monkeypatch.setattr(module.joblib, "load", lambda _: SimpleNamespace(classes_=[0, 1], feature_names_in_=features))
+    with pytest.raises(ValueError, match="nonempty and unique"):
+        module.analyze_production()

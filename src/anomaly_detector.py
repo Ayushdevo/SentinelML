@@ -34,6 +34,8 @@ def analyze_production():
         if frame.empty:
             raise ValueError(f"{name} data has no rows")
 
+    if not features or len(set(features)) != len(features):
+        raise ValueError("Model features must be nonempty and unique")
     X_reference = reference[features]
     X_production = production[features]
     for name, frame in (("Reference", X_reference), ("Production", X_production)):
