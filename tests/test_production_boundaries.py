@@ -16,3 +16,12 @@ def test_duplicate_source_columns_fail_before_sampling():
     frame = pd.concat([frame, frame[["usage_hours"]]], axis=1)
     with pytest.raises(ValueError, match="unique"):
         create_production_data(frame, n_samples=5)
+
+
+def test_shifted_demo_values_remain_in_physical_ranges():
+    frame = build_dataset(20)
+    frame["engagement_score"] = 0
+    frame["usage_hours"] = 0
+    result = create_production_data(frame, n_samples=100)
+    assert result["engagement_score"].between(0, 100).all()
+    assert (result[["monthly_charges", "usage_hours", "support_calls"]] >= 0).all().all()

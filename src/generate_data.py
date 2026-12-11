@@ -136,6 +136,11 @@ def create_production_data(reference, *, n_samples=2500, seed=100):
         size=len(production),
     )
 
+    # Preserve meaningful physical ranges after applying the synthetic shifts.
+    production["monthly_charges"] = production["monthly_charges"].clip(lower=0)
+    production["usage_hours"] = production["usage_hours"].clip(lower=0)
+    production["support_calls"] = production["support_calls"].clip(lower=0)
+    production["engagement_score"] = production["engagement_score"].clip(0, 100)
     return production
 
 
