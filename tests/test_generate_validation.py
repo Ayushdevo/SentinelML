@@ -57,3 +57,23 @@ def test_cli_refuses_an_empty_production_source(tmp_path):
         main(["--output-dir", str(tmp_path), "--population", "30", "--reference-size", "30"])
     assert exc.value.code == 2
     assert not list(tmp_path.iterdir())
+
+
+def test_nullable_integer_features_accept_fractional_production_shifts():
+    from src.generate_data import create_production_data
+
+    reference = build_dataset(30)
+    reference["monthly_charges"] = reference["monthly_charges"].round().astype("Int64")
+    result = create_production_data(reference, n_samples=10)
+    assert result["monthly_charges"].dtype.kind == "f"
+    assert (result["monthly_charges"] % 1 != 0).any()
+    assert str(reference["monthly_charges"].dtype) == "Int64"
+
+
+def test_boolean_features_do_not_get_treated_as_customer_counts():
+    from src.generate_data import create_production_data
+
+    reference = build_dataset(30)
+    reference["support_calls"] = True
+    with pytest.raises(ValueError, match="support_calls.*numeric"):
+        create_production_data(reference)

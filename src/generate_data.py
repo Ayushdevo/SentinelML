@@ -101,8 +101,9 @@ def create_production_data(reference, *, n_samples=2500, seed=100):
     for feature in sorted(required):
         values = reference[feature]
         if (not pd.api.types.is_numeric_dtype(values.dtype)
+                or pd.api.types.is_bool_dtype(values.dtype)
                 or pd.api.types.is_complex_dtype(values.dtype)
-                or not np.isfinite(values.to_numpy(dtype=float)).all()):
+                or not np.isfinite(values.to_numpy(dtype=float, na_value=np.nan)).all()):
             raise ValueError(f"Production source feature {feature} must be finite and real numeric")
     production = reference.sample(
         n=int(n_samples),
@@ -111,6 +112,9 @@ def create_production_data(reference, *, n_samples=2500, seed=100):
     ).reset_index(drop=True).copy()
 
     rng = np.random.default_rng(int(seed))
+    # Nullable integer inputs are valid, but simulated deltas can be fractional.
+    for feature in required:
+        production[feature] = production[feature].astype(float)
 
     # Intentional distribution shifts.
     production["monthly_charges"] += rng.normal(
