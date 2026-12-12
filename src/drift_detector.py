@@ -1,3 +1,4 @@
+import csv
 from numbers import Integral
 from pathlib import Path
 
@@ -126,9 +127,21 @@ def adjust_p_values_holm(p_values):
     return adjusted.tolist()
 
 
+def read_drift_inputs(path):
+    """Inspect the original header before pandas can rename duplicate columns."""
+    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+        header = next((row for row in csv.reader(stream) if any(cell.strip() for cell in row)), [])
+        if not header or any(not cell.strip() for cell in header):
+            raise ValueError(f"{Path(path).name} requires a header with named columns")
+        if len(set(header)) != len(header):
+            raise ValueError(f"{Path(path).name} contains duplicate columns")
+        stream.seek(0)
+        return pd.read_csv(stream)
+
+
 def detect_drift():
-    reference = pd.read_csv(REFERENCE_PATH)
-    production = pd.read_csv(PRODUCTION_PATH)
+    reference = read_drift_inputs(REFERENCE_PATH)
+    production = read_drift_inputs(PRODUCTION_PATH)
     if TARGET not in reference.columns:
         raise ValueError(f"Reference data is missing target column: {TARGET}")
 
