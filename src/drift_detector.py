@@ -46,37 +46,26 @@ def calculate_psi(expected, actual, bins=10):
         expected = expected / scale
         actual = actual / scale
 
-    # Quantile-based bins from reference distribution
-    breakpoints = np.unique(
-        np.quantile(
-            expected,
-            np.linspace(0, 1, bins + 1),
-        )
-    )
-
-    # Handle features with too few unique values
-    if len(breakpoints) < 3:
-        breakpoints = np.linspace(
-            min(expected.min(), actual.min()),
-            max(expected.max(), actual.max()),
-            bins + 1,
-        )
-        if breakpoints[0] == breakpoints[-1]:
-            breakpoints = np.array([breakpoints[0] - 0.5, breakpoints[0] + 0.5])
-
-    # Make sure all production values are captured
-    breakpoints[0] = -np.inf
-    breakpoints[-1] = np.inf
-
-    expected_counts, _ = np.histogram(
-        expected,
-        bins=breakpoints,
-    )
-
-    actual_counts, _ = np.histogram(
-        actual,
-        bins=breakpoints,
-    )
+    # A low-cardinality count feature needs one bin per observed integer.
+    # Quantile edges otherwise merge adjacent categories when ties are frequent.
+    combined = np.unique(np.concatenate((expected, actual)))
+    if 2 <= len(combined) <= bins and np.all(combined == np.floor(combined)):
+        expected_counts = np.bincount(np.searchsorted(combined, expected), minlength=len(combined))
+        actual_counts = np.bincount(np.searchsorted(combined, actual), minlength=len(combined))
+    else:
+        breakpoints = np.unique(np.quantile(expected, np.linspace(0, 1, bins + 1)))
+        if len(breakpoints) < 3:
+            breakpoints = np.unique(np.linspace(
+                min(expected.min(), actual.min()), max(expected.max(), actual.max()), bins + 1,
+            ))
+        # If the range holds only two distinct floating-point numbers, split at the
+        # larger value: it belongs to the right interval, not the left.
+        if len(breakpoints) == 2:
+            breakpoints = np.array([-np.inf, breakpoints[-1], np.inf])
+        else:
+            breakpoints[0], breakpoints[-1] = -np.inf, np.inf
+        expected_counts, _ = np.histogram(expected, bins=breakpoints)
+        actual_counts, _ = np.histogram(actual, bins=breakpoints)
 
     expected_pct = expected_counts / len(expected)
     actual_pct = actual_counts / len(actual)

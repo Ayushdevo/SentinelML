@@ -98,3 +98,16 @@ def test_drift_accepts_optional_production_target_column(tmp_path, monkeypatch):
 
     report = json.loads((tmp_path / "drift.json").read_text())
     assert list(report["features"]) == ["signal"]
+
+
+def test_pipeline_psi_separates_adjacent_count_categories():
+    reference = [0] * 80 + [1] * 10 + [2] * 10
+    production = [0] * 80 + [2] * 20
+    assert calculate_psi(reference, reference) == 0
+    assert calculate_psi(reference, production) > 0.25
+
+
+def test_pipeline_psi_distinguishes_adjacent_float_constants():
+    lower = 0.5
+    upper = np.nextafter(lower, 1.0)
+    assert calculate_psi([lower] * 10, [upper] * 10) > 0.25
