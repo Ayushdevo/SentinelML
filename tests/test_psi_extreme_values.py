@@ -42,3 +42,24 @@ def test_pipeline_psi_matches_rescaled_distributions():
     with np.errstate(over="raise", invalid="raise"):
         actual = pipeline_psi(baseline * 1e308, current * 1e308, bins=4)
     assert actual == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_outliers_cannot_hide_drift_from_a_constant_reference(sign):
+    from src.drift_detector import calculate_psi as pipeline_psi
+
+    reference = [0.25] * 100
+    shifted = [0.25 + sign] * 99 + [sign * 1e6]
+    mostly_unchanged = [0.25] * 99 + [sign * 1e6]
+    for metric in (calculate_psi, pipeline_psi):
+        assert metric(reference, shifted) > 0.25
+        assert metric(reference, mostly_unchanged) < 0.10
+
+
+def test_constant_reference_compares_before_rescaling_extreme_values():
+    from src.drift_detector import calculate_psi as pipeline_psi
+
+    reference = [1e-200] * 100
+    current = [2e-200] * 99 + [1e308]
+    for metric in (calculate_psi, pipeline_psi):
+        assert metric(reference, current) > 0.25

@@ -3,6 +3,20 @@ from numbers import Integral, Real
 import numpy as np
 from sentinelml.drift.sanitizer import DataSanitizer
 
+def _constant_reference_counts(baseline, current):
+    """For a constant reference, bin by its exact value, not production extremes."""
+    anchor = baseline[0]
+    if not np.all(baseline == anchor):
+        return None
+    baseline_counts = np.array([0, len(baseline), 0])
+    current_counts = np.array([
+        np.count_nonzero(current < anchor),
+        np.count_nonzero(current == anchor),
+        np.count_nonzero(current > anchor),
+    ])
+    return baseline_counts, current_counts
+
+
 def calculate_psi(baseline: np.ndarray, current: np.ndarray, num_buckets: int = 10, epsilon: float = 1e-4) -> float:
     """Calculates the Population Stability Index between baseline and current data distributions."""
     if isinstance(num_buckets, bool) or not isinstance(num_buckets, Integral) or num_buckets < 2:
@@ -12,26 +26,30 @@ def calculate_psi(baseline: np.ndarray, current: np.ndarray, num_buckets: int = 
         raise ValueError("epsilon must be finite and strictly between zero and one")
     baseline, current = DataSanitizer.sanitize_arrays(baseline, current)
 
-    # Large opposite-sign values can overflow percentile interpolation or
-    # linspace subtraction. Positive scaling preserves bucket membership.
-    scale = max(np.max(np.abs(baseline)), np.max(np.abs(current)))
-    if scale > 1e150:
-        baseline = baseline / scale
-        current = current / scale
+    constant_counts = _constant_reference_counts(baseline, current)
+    if constant_counts is not None:
+        baseline_counts, current_counts = constant_counts
+    else:
+        # Large opposite-sign values can overflow percentile interpolation or
+        # linspace subtraction. Positive scaling preserves bucket membership.
+        scale = max(np.max(np.abs(baseline)), np.max(np.abs(current)))
+        if scale > 1e150:
+            baseline = baseline / scale
+            current = current / scale
 
-    quantiles = np.linspace(0, 100, num_buckets + 1)
-    bins = np.unique(np.percentile(baseline, quantiles))
-    if len(bins) < 3:
-        low = min(baseline.min(), current.min())
-        high = max(baseline.max(), current.max())
-        if low == high:
-            return 0.0
-        bins = np.linspace(low, high, num_buckets + 1)
-    bins[0] = -np.inf
-    bins[-1] = np.inf
+        quantiles = np.linspace(0, 100, num_buckets + 1)
+        bins = np.unique(np.percentile(baseline, quantiles))
+        if len(bins) < 3:
+            low = min(baseline.min(), current.min())
+            high = max(baseline.max(), current.max())
+            if low == high:
+                return 0.0
+            bins = np.linspace(low, high, num_buckets + 1)
+        bins[0] = -np.inf
+        bins[-1] = np.inf
 
-    baseline_counts, _ = np.histogram(baseline, bins=bins)
-    current_counts, _ = np.histogram(current, bins=bins)
+        baseline_counts, _ = np.histogram(baseline, bins=bins)
+        current_counts, _ = np.histogram(current, bins=bins)
 
     baseline_pct = baseline_counts / len(baseline)
     current_pct = current_counts / len(current)

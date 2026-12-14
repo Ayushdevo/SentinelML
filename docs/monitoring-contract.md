@@ -65,11 +65,13 @@ Standalone PSI requires at least two integer buckets and a finite smoothing
 `epsilon` strictly between zero and one. Boolean configuration values are
 rejected rather than interpreted as numbers.
 
-PSI removes repeated reference quantile boundaries. When the reference has too
-few distinct quantiles, it uses equal-width boundaries over both samples;
-identical constant populations return zero. Smoothed histogram probabilities
-are renormalized before scoring. Shifts between different constant populations
-therefore remain detectable instead of silently returning zero.
+PSI removes repeated reference quantile boundaries. When a nonconstant
+reference has too few distinct quantiles for the histogram, the standalone
+helper uses equal-width boundaries over both samples. With a constant reference,
+both PSI implementations count values below, equal to, and above the reference
+value, so a production outlier cannot hide other shifts. Identical constant
+populations return zero. Smoothed histogram probabilities are renormalized
+before scoring.
 
 The standalone `compute_ks_drift` interprets `threshold` as a significance level
 (default 0.05), not a minimum ECDF distance. It returns SciPy's two-sided KS
