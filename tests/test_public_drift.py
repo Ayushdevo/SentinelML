@@ -81,3 +81,10 @@ def test_public_ks_reports_alpha_dependent_critical_values():
     strict = compute_ks_drift(reference, reference + 0.1, threshold=0.01)
     loose = compute_ks_drift(reference, reference + 0.1, threshold=0.10)
     assert strict["critical_value"] > loose["critical_value"]
+
+
+def test_public_psi_detects_replacement_of_low_frequency_count_category():
+    reference = [0] * 90 + [1] * 10
+    current = [0] * 90 + [2] * 10
+    assert calculate_psi(reference, current) > 0.25
+    assert calculate_psi(reference, reference) == pytest.approx(0)

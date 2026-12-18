@@ -121,3 +121,11 @@ def test_drift_csv_rejects_ambiguous_original_feature_names(tmp_path):
     path.write_text("signal,\n1,2\n", encoding="utf-8")
     with pytest.raises(ValueError, match="named columns"):
         drift_detector.read_drift_inputs(path)
+
+
+@pytest.mark.parametrize("row", ["999,1,0", "1", "1\\x00,0"])
+def test_drift_csv_rejects_rows_that_pandas_would_silently_reinterpret(tmp_path, row):
+    path = tmp_path / "production.csv"
+    path.write_text("signal,churn\n" + row.replace("\\x00", "\x00") + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="row width|NUL character"):
+        drift_detector.read_drift_inputs(path)
