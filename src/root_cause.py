@@ -96,6 +96,9 @@ def analyze_root_causes():
         raise ValueError(
             f"Unexpected SHAP shape {shap_values.shape}; expected {X.shape}"
         )
+    if shap_values.dtype.kind not in "iuf":
+        raise ValueError("SHAP attributions must contain real numeric values")
+    shap_values = shap_values.astype(float, copy=False)
     if not np.isfinite(shap_values).all():
         raise ValueError("SHAP attributions must contain only finite values")
 

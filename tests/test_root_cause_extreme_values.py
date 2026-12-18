@@ -39,3 +39,21 @@ def test_finite_shap_produces_normalized_feature_importance(tmp_path, monkeypatc
     report = json.loads((tmp_path / "causes.json").read_text())
     assert report["global_feature_importance"] == pytest.approx(expected)
     assert report["high_risk_root_causes"] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("invalid", [np.array([[1+2j]]), np.array([[True]]), np.array([["1"]])])
+def test_root_cause_rejects_nonreal_attributions_before_writing_report(tmp_path, monkeypatch, invalid):
+    production = tmp_path / "production.csv"
+    pd.DataFrame({"a": [1.], "prediction_risk": ["HIGH"]}).to_csv(production, index=False)
+    monkeypatch.setattr(root_cause, "PRODUCTION_PATH", production)
+    monkeypatch.setattr(root_cause, "OUTPUT_PATH", tmp_path / "causes.json")
+
+    class FakeModel:
+        feature_names_in_ = ["a"]
+        classes_ = [0, 1]
+
+    monkeypatch.setattr(root_cause.joblib, "load", lambda _: FakeModel())
+    monkeypatch.setattr(root_cause.shap, "TreeExplainer", lambda _: type("Explainer", (), {"shap_values": lambda self, frame: invalid})())
+    with pytest.raises(ValueError, match="real numeric values"):
+        root_cause.analyze_root_causes()
+    assert not (tmp_path / "causes.json").exists()

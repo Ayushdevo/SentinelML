@@ -52,3 +52,11 @@ def test_explainer_copies_feature_names_to_preserve_attribution_identity():
     names[1] = "wrong"
     causes = explainer.rank_contributing_features([[0.1, 0.2]], [[0.1, 0.9]], top_k=1)
     assert causes[0]["feature"] == "b"
+
+
+@pytest.mark.parametrize("invalid", [np.array([[1+5j, 2]]), np.array([[True, False]]), np.array([["1", "2"]])])
+def test_explainer_never_coerces_nonreal_attributions(invalid):
+    explainer = RootCauseExplainer(["a", "b"])
+    for baseline, current in ((invalid, [[1, 2]]), ([[1, 2]], invalid)):
+        with pytest.raises(ValueError, match="real numeric values"):
+            explainer.rank_contributing_features(baseline, current)
