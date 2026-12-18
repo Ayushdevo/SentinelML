@@ -37,19 +37,27 @@ def calculate_psi(baseline: np.ndarray, current: np.ndarray, num_buckets: int = 
             baseline = baseline / scale
             current = current / scale
 
-        quantiles = np.linspace(0, 100, num_buckets + 1)
-        bins = np.unique(np.percentile(baseline, quantiles))
-        if len(bins) < 3:
-            low = min(baseline.min(), current.min())
-            high = max(baseline.max(), current.max())
-            if low == high:
-                return 0.0
-            bins = np.linspace(low, high, num_buckets + 1)
-        bins[0] = -np.inf
-        bins[-1] = np.inf
-
-        baseline_counts, _ = np.histogram(baseline, bins=bins)
-        current_counts, _ = np.histogram(current, bins=bins)
+        # Count-valued features need separate buckets even when reference
+        # quantiles merge distinct observed categories.
+        combined = np.unique(np.concatenate((baseline, current)))
+        if 2 <= len(combined) <= num_buckets and np.all(combined == np.floor(combined)):
+            baseline_counts = np.bincount(np.searchsorted(combined, baseline), minlength=len(combined))
+            current_counts = np.bincount(np.searchsorted(combined, current), minlength=len(combined))
+        else:
+            quantiles = np.linspace(0, 100, num_buckets + 1)
+            bins = np.unique(np.percentile(baseline, quantiles))
+            if len(bins) < 3:
+                low = min(baseline.min(), current.min())
+                high = max(baseline.max(), current.max())
+                if low == high:
+                    return 0.0
+                bins = np.unique(np.linspace(low, high, num_buckets + 1))
+            if len(bins) == 2:
+                bins = np.array([-np.inf, bins[-1], np.inf])
+            else:
+                bins[0], bins[-1] = -np.inf, np.inf
+            baseline_counts, _ = np.histogram(baseline, bins=bins)
+            current_counts, _ = np.histogram(current, bins=bins)
 
     baseline_pct = baseline_counts / len(baseline)
     current_pct = current_counts / len(current)

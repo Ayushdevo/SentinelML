@@ -132,11 +132,21 @@ def adjust_p_values_holm(p_values):
 def read_drift_inputs(path):
     """Inspect the original header before pandas can rename duplicate columns."""
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
-        header = next((row for row in csv.reader(stream) if any(cell.strip() for cell in row)), [])
+        rows = csv.reader(stream, strict=True)
+        header = next((row for row in rows if any(cell.strip() for cell in row)), [])
         if not header or any(not cell.strip() for cell in header):
             raise ValueError(f"{Path(path).name} requires a header with named columns")
         if len(set(header)) != len(header):
             raise ValueError(f"{Path(path).name} contains duplicate columns")
+        if any("\x00" in cell for cell in header):
+            raise ValueError(f"{Path(path).name} contains a NUL character in its header")
+        for row in rows:
+            if not row or (len(row) == 1 and not row[0].strip()):
+                continue
+            if len(row) != len(header):
+                raise ValueError(f"{Path(path).name} has an invalid row width at line {rows.line_num}")
+            if any("\x00" in cell for cell in row):
+                raise ValueError(f"{Path(path).name} contains a NUL character at line {rows.line_num}")
         stream.seek(0)
         return pd.read_csv(stream)
 
