@@ -63,3 +63,13 @@ def test_constant_reference_compares_before_rescaling_extreme_values():
     current = [2e-200] * 99 + [1e308]
     for metric in (calculate_psi, pipeline_psi):
         assert metric(reference, current) > 0.25
+
+
+def test_nonconstant_small_reference_is_not_collapsed_by_production_outlier():
+    from src.drift_detector import calculate_psi as pipeline_psi
+
+    reference = [1e-200] * 50 + [2e-200] * 50
+    shifted = [2e-200] * 99 + [1e308]
+    for metric in (calculate_psi, pipeline_psi):
+        assert metric(reference, shifted) > 0.25
+        assert metric(reference, reference) == pytest.approx(0.0)

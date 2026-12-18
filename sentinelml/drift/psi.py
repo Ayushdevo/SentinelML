@@ -17,6 +17,33 @@ def _constant_reference_counts(baseline, current):
     return baseline_counts, current_counts
 
 
+def _reference_histogram_counts(baseline, current, num_buckets):
+    """Calculate shared counts without letting a production outlier set the scale."""
+    combined = np.unique(np.concatenate((baseline, current)))
+    if 2 <= len(combined) <= num_buckets and np.all(combined == np.floor(combined)):
+        return (
+            np.bincount(np.searchsorted(combined, baseline), minlength=len(combined)),
+            np.bincount(np.searchsorted(combined, current), minlength=len(combined)),
+        )
+
+    # Compute edges from reference only. Scaling both distributions by a
+    # production outlier can underflow every small reference value to zero.
+    scale = max(1.0, np.max(np.abs(baseline)))
+    scaled = baseline / scale if scale > 1e150 else baseline
+    edges = np.quantile(scaled, np.linspace(0, 1, num_buckets + 1))
+    if len(np.unique(edges)) < 3:
+        edges = np.linspace(scaled.min(), scaled.max(), num_buckets + 1)
+    if scale > 1e150:
+        edges = edges * scale
+    edges[0], edges[-1] = baseline.min(), baseline.max()
+    edges = np.unique(edges)
+    if len(edges) == 2:
+        edges = np.array([-np.inf, edges[-1], np.inf])
+    else:
+        edges[0], edges[-1] = -np.inf, np.inf
+    return np.histogram(baseline, bins=edges)[0], np.histogram(current, bins=edges)[0]
+
+
 def calculate_psi(baseline: np.ndarray, current: np.ndarray, num_buckets: int = 10, epsilon: float = 1e-4) -> float:
     """Calculates the Population Stability Index between baseline and current data distributions."""
     if isinstance(num_buckets, bool) or not isinstance(num_buckets, Integral) or num_buckets < 2:
@@ -30,34 +57,7 @@ def calculate_psi(baseline: np.ndarray, current: np.ndarray, num_buckets: int = 
     if constant_counts is not None:
         baseline_counts, current_counts = constant_counts
     else:
-        # Large opposite-sign values can overflow percentile interpolation or
-        # linspace subtraction. Positive scaling preserves bucket membership.
-        scale = max(np.max(np.abs(baseline)), np.max(np.abs(current)))
-        if scale > 1e150:
-            baseline = baseline / scale
-            current = current / scale
-
-        # Count-valued features need separate buckets even when reference
-        # quantiles merge distinct observed categories.
-        combined = np.unique(np.concatenate((baseline, current)))
-        if 2 <= len(combined) <= num_buckets and np.all(combined == np.floor(combined)):
-            baseline_counts = np.bincount(np.searchsorted(combined, baseline), minlength=len(combined))
-            current_counts = np.bincount(np.searchsorted(combined, current), minlength=len(combined))
-        else:
-            quantiles = np.linspace(0, 100, num_buckets + 1)
-            bins = np.unique(np.percentile(baseline, quantiles))
-            if len(bins) < 3:
-                low = min(baseline.min(), current.min())
-                high = max(baseline.max(), current.max())
-                if low == high:
-                    return 0.0
-                bins = np.unique(np.linspace(low, high, num_buckets + 1))
-            if len(bins) == 2:
-                bins = np.array([-np.inf, bins[-1], np.inf])
-            else:
-                bins[0], bins[-1] = -np.inf, np.inf
-            baseline_counts, _ = np.histogram(baseline, bins=bins)
-            current_counts, _ = np.histogram(current, bins=bins)
+        baseline_counts, current_counts = _reference_histogram_counts(baseline, current, num_buckets)
 
     baseline_pct = baseline_counts / len(baseline)
     current_pct = current_counts / len(current)
