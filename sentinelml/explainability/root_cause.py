@@ -26,8 +26,12 @@ class RootCauseExplainer:
         """
         if isinstance(top_k, bool) or not isinstance(top_k, Integral) or top_k < 1:
             raise ValueError("top_k must be a positive integer")
-        baseline_shap_values = np.asarray(baseline_shap_values, dtype=float)
-        degraded_shap_values = np.asarray(degraded_shap_values, dtype=float)
+        baseline_shap_values = np.asarray(baseline_shap_values)
+        degraded_shap_values = np.asarray(degraded_shap_values)
+        if any(values.dtype.kind not in "iuf" for values in (baseline_shap_values, degraded_shap_values)):
+            raise ValueError("SHAP attributions must contain real numeric values")
+        baseline_shap_values = baseline_shap_values.astype(float, copy=False)
+        degraded_shap_values = degraded_shap_values.astype(float, copy=False)
         for values in (baseline_shap_values, degraded_shap_values):
             if (values.ndim != 2 or values.shape[0] == 0
                     or values.shape[1] != len(self.feature_names)
