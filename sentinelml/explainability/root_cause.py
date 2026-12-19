@@ -9,7 +9,10 @@ class RootCauseExplainer:
     def __init__(self, feature_names: List[str]):
         if isinstance(feature_names, (str, bytes)):
             raise ValueError("feature_names must be a nonempty sequence of unique nonempty strings")
-        names = list(feature_names)
+        try:
+            names = list(feature_names)
+        except TypeError as exc:
+            raise ValueError("feature_names must be a nonempty sequence of unique nonempty strings") from exc
         if (not names or any(not isinstance(name, str) or not name.strip() for name in names)
                 or len(set(names)) != len(names)):
             raise ValueError("feature_names must be a nonempty sequence of unique nonempty strings")
@@ -26,8 +29,17 @@ class RootCauseExplainer:
         """
         if isinstance(top_k, bool) or not isinstance(top_k, Integral) or top_k < 1:
             raise ValueError("top_k must be a positive integer")
-        baseline_shap_values = np.asarray(baseline_shap_values, dtype=float)
-        degraded_shap_values = np.asarray(degraded_shap_values, dtype=float)
+        def real_matrix(values):
+            try:
+                matrix = np.asarray(values)
+                if matrix.dtype.kind not in "iuf":
+                    raise ValueError("SHAP attributions must contain real numeric values")
+                return matrix.astype(float, copy=False)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError("SHAP attributions must contain real numeric values") from exc
+
+        baseline_shap_values = real_matrix(baseline_shap_values)
+        degraded_shap_values = real_matrix(degraded_shap_values)
         for values in (baseline_shap_values, degraded_shap_values):
             if (values.ndim != 2 or values.shape[0] == 0
                     or values.shape[1] != len(self.feature_names)
@@ -56,3 +68,4 @@ class RootCauseExplainer:
             })
             
         return ranked_causes
+
