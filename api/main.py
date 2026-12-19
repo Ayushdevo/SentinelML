@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from src.artifacts import read_json
-from src.model_contracts import model_feature_order, positive_class_index
+from src.model_contracts import binary_probabilities, model_feature_order, positive_class_index
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MODEL_PATH = PROJECT_ROOT / "models" / "baseline_model.joblib"
@@ -214,22 +214,14 @@ def _predict_records(records: list[PredictionRequest]):
     except ValueError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     try:
-        raw_probabilities = np.asarray(model.predict_proba(input_df))
+        raw_probabilities = model.predict_proba(input_df)
     except Exception as exc:
         logger.exception("Model prediction failed")
         raise HTTPException(status_code=503, detail="Model prediction failed") from exc
-    if raw_probabilities.dtype.kind not in "iuf":
-        raise HTTPException(status_code=503, detail="Model returned invalid probabilities")
-    probabilities = raw_probabilities.astype(float, copy=False)
-    if (
-        probabilities.shape != (len(records), 2)
-        or not np.isfinite(probabilities).all()
-        or np.any((probabilities < 0) | (probabilities > 1))
-        or not np.allclose(probabilities.sum(axis=1), 1.0, rtol=0, atol=1e-6)
-    ):
-        raise HTTPException(
-            status_code=503, detail="Model returned invalid probabilities"
-        )
+    try:
+        probabilities = binary_probabilities(raw_probabilities, len(records))
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail="Model returned invalid probabilities") from exc
     results = []
     for probability in probabilities[:, positive_index]:
         probability = float(probability)
@@ -246,3 +238,4 @@ def _predict_records(records: list[PredictionRequest]):
             }
         )
     return results
+

@@ -1,6 +1,8 @@
 """Validate fitted model metadata before using it to select prediction inputs."""
 from numbers import Real
 
+import numpy as np
+
 
 def positive_class_index(model):
     try:
@@ -35,3 +37,26 @@ def model_feature_order(model, expected):
     ):
         raise ValueError("Model feature names do not match prediction schema")
     return names
+
+
+
+def binary_probabilities(raw, rows):
+    """Validate two-class probability rows without coercing mixed booleans."""
+    message = "Model returned invalid class probabilities"
+    try:
+        values = np.asarray(raw)
+        if values.dtype.kind not in "iuf" or values.shape != (rows, 2):
+            raise ValueError(message)
+        if isinstance(raw, (list, tuple)):
+            # Nested Python sequences can promote booleans to numeric dtype.
+            types = np.asarray(raw, dtype=object)
+            if any(isinstance(value, (bool, np.bool_)) for value in types.flat):
+                raise ValueError(message)
+        values = values.astype(float, copy=False)
+        if (not np.isfinite(values).all()
+                or np.any((values < 0) | (values > 1))
+                or not np.allclose(values.sum(axis=1), 1.0, rtol=0, atol=1e-6)):
+            raise ValueError(message)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(message) from exc
+    return values

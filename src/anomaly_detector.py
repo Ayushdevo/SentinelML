@@ -6,7 +6,7 @@ import pandas as pd
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
 from src.artifacts import write_csv_atomic
-from src.model_contracts import positive_class_index
+from src.model_contracts import binary_probabilities, positive_class_index
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -82,17 +82,7 @@ def analyze_production():
     # ----------------------------
     # 3. Model predictions
     # ----------------------------
-    class_probabilities = np.asarray(model.predict_proba(X_production))
-    if class_probabilities.dtype.kind not in "iuf":
-        raise ValueError("Model returned invalid class probabilities")
-    class_probabilities = class_probabilities.astype(float, copy=False)
-    if (
-        class_probabilities.shape != (len(production), 2)
-        or not np.isfinite(class_probabilities).all()
-        or np.any((class_probabilities < 0) | (class_probabilities > 1))
-        or not np.allclose(class_probabilities.sum(axis=1), 1.0, rtol=0, atol=1e-6)
-    ):
-        raise ValueError("Model returned invalid class probabilities")
+    class_probabilities = binary_probabilities(model.predict_proba(X_production), len(production))
     probabilities = class_probabilities[:, positive_index]
 
     predictions = (
@@ -207,3 +197,4 @@ def analyze_production():
 
 if __name__ == "__main__":
     analyze_production()
+
