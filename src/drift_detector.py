@@ -118,11 +118,24 @@ def adjust_p_values_holm(p_values):
 def read_drift_inputs(path):
     """Inspect the original header before pandas can rename duplicate columns."""
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
-        header = next((row for row in csv.reader(stream) if any(cell.strip() for cell in row)), [])
-        if not header or any(not cell.strip() for cell in header):
-            raise ValueError(f"{Path(path).name} requires a header with named columns")
-        if len(set(header)) != len(header):
-            raise ValueError(f"{Path(path).name} contains duplicate columns")
+        reader = csv.reader(stream, strict=True)
+        try:
+            header = next((row for row in reader if any(cell.strip() for cell in row)), [])
+            if not header or any(not cell.strip() for cell in header):
+                raise ValueError(f"{Path(path).name} requires a header with named columns")
+            if len(set(header)) != len(header):
+                raise ValueError(f"{Path(path).name} contains duplicate columns")
+            if any("\x00" in field for field in header):
+                raise ValueError(f"{Path(path).name} contains a NUL character in the header")
+            for row in reader:
+                if not row or (len(row) == 1 and not row[0].strip()):
+                    continue
+                if len(row) != len(header):
+                    raise ValueError(f"{Path(path).name} row {reader.line_num} does not match the header width")
+                if any("\x00" in field for field in row):
+                    raise ValueError(f"{Path(path).name} row {reader.line_num} contains a NUL character")
+        except csv.Error as exc:
+            raise ValueError(f"{Path(path).name} contains malformed CSV") from exc
         stream.seek(0)
         return pd.read_csv(stream)
 
