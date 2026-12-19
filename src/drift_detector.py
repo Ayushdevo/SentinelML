@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.stats import ks_2samp
-from sentinelml.drift.psi import _constant_reference_counts
+from sentinelml.drift.psi import _constant_reference_counts, _reference_edges
 from src.artifacts import write_json_atomic
 
 
@@ -43,30 +43,16 @@ def calculate_psi(expected, actual, bins=10):
     if constant_counts is not None:
         expected_counts, actual_counts = constant_counts
     else:
-        # Scaling extreme values avoids overflow in quantile and bin interpolation.
-        scale = max(np.max(np.abs(expected)), np.max(np.abs(actual)))
-        if scale > 1e150:
-            expected = expected / scale
-            actual = actual / scale
-
         # A low-cardinality count feature needs one bin per observed integer.
         # Quantile edges otherwise merge adjacent categories when ties are frequent.
         combined = np.unique(np.concatenate((expected, actual)))
-        if 2 <= len(combined) <= bins and np.all(combined == np.floor(combined)):
+        if (2 <= len(combined) <= bins
+                and np.all(np.abs(combined) <= 2**53 - 1)
+                and np.all(combined == np.floor(combined))):
             expected_counts = np.bincount(np.searchsorted(combined, expected), minlength=len(combined))
             actual_counts = np.bincount(np.searchsorted(combined, actual), minlength=len(combined))
         else:
-            breakpoints = np.unique(np.quantile(expected, np.linspace(0, 1, bins + 1)))
-            if len(breakpoints) < 3:
-                breakpoints = np.unique(np.linspace(
-                    min(expected.min(), actual.min()), max(expected.max(), actual.max()), bins + 1,
-                ))
-            # If the range holds only two distinct floating-point numbers, split at the
-            # larger value: it belongs to the right interval, not the left.
-            if len(breakpoints) == 2:
-                breakpoints = np.array([-np.inf, breakpoints[-1], np.inf])
-            else:
-                breakpoints[0], breakpoints[-1] = -np.inf, np.inf
+            breakpoints = _reference_edges(expected, bins)
             expected_counts, _ = np.histogram(expected, bins=breakpoints)
             actual_counts, _ = np.histogram(actual, bins=breakpoints)
 
@@ -285,3 +271,4 @@ def detect_drift():
 
 if __name__ == "__main__":
     detect_drift()
+

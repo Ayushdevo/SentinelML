@@ -17,6 +17,34 @@ def _constant_reference_counts(baseline, current):
     return baseline_counts, current_counts
 
 
+def _interpolate_edges(left, right, fraction):
+    """Interpolate finite edges without subtracting opposite-sign extremes."""
+    left, right, fraction = np.broadcast_arrays(left, right, fraction)
+    result = np.empty_like(fraction, dtype=float)
+    same_sign = np.signbit(left) == np.signbit(right)
+    result[same_sign] = (left[same_sign]
+                         + (right[same_sign] - left[same_sign]) * fraction[same_sign])
+    opposite = ~same_sign
+    result[opposite] = (left[opposite] * (1 - fraction[opposite])
+                        + right[opposite] * fraction[opposite])
+    return result
+
+
+def _reference_edges(reference, count):
+    """Derive finite quantile boundaries solely from the reference distribution."""
+    ordered = np.sort(reference)
+    positions = np.linspace(0, len(ordered) - 1, count + 1)
+    lower = np.floor(positions).astype(int)
+    upper = np.ceil(positions).astype(int)
+    edges = np.unique(_interpolate_edges(ordered[lower], ordered[upper], positions - lower))
+    if len(edges) < 3:
+        edges = np.unique(_interpolate_edges(ordered[0], ordered[-1], np.linspace(0, 1, count + 1)))
+    if len(edges) == 2:
+        return np.array([-np.inf, edges[-1], np.inf])
+    edges[0], edges[-1] = -np.inf, np.inf
+    return edges
+
+
 def calculate_psi(baseline: np.ndarray, current: np.ndarray, num_buckets: int = 10, epsilon: float = 1e-4) -> float:
     """Calculates the Population Stability Index between baseline and current data distributions."""
     if isinstance(num_buckets, bool) or not isinstance(num_buckets, Integral) or num_buckets < 2:
@@ -30,23 +58,7 @@ def calculate_psi(baseline: np.ndarray, current: np.ndarray, num_buckets: int = 
     if constant_counts is not None:
         baseline_counts, current_counts = constant_counts
     else:
-        # Large opposite-sign values can overflow percentile interpolation or
-        # linspace subtraction. Positive scaling preserves bucket membership.
-        scale = max(np.max(np.abs(baseline)), np.max(np.abs(current)))
-        if scale > 1e150:
-            baseline = baseline / scale
-            current = current / scale
-
-        quantiles = np.linspace(0, 100, num_buckets + 1)
-        bins = np.unique(np.percentile(baseline, quantiles))
-        if len(bins) < 3:
-            low = min(baseline.min(), current.min())
-            high = max(baseline.max(), current.max())
-            if low == high:
-                return 0.0
-            bins = np.linspace(low, high, num_buckets + 1)
-        bins[0] = -np.inf
-        bins[-1] = np.inf
+        bins = _reference_edges(baseline, num_buckets)
 
         baseline_counts, _ = np.histogram(baseline, bins=bins)
         current_counts, _ = np.histogram(current, bins=bins)
@@ -62,3 +74,4 @@ def calculate_psi(baseline: np.ndarray, current: np.ndarray, num_buckets: int = 
     log_ratio = np.log(current_pct) - np.log(baseline_pct)
     psi_value = np.sum((current_pct - baseline_pct) * log_ratio)
     return float(psi_value)
+
