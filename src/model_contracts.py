@@ -20,12 +20,19 @@ def positive_class_index(model):
 
 
 def model_feature_order(model, expected):
-    expected = list(expected)
+    if isinstance(expected, (str, bytes)):
+        raise ValueError("Expected feature schema must contain unique nonempty names")
+    try:
+        expected = list(expected)
+    except TypeError as exc:
+        raise ValueError("Expected feature schema must contain unique nonempty names") from exc
     if (not expected or not all(isinstance(name, str) and name for name in expected)
             or len(set(expected)) != len(expected)):
         raise ValueError("Expected feature schema must contain unique nonempty names")
     if not hasattr(model, "feature_names_in_"):
         return expected
+    if isinstance(model.feature_names_in_, (str, bytes)):
+        raise ValueError("Model feature names do not match prediction schema")
     try:
         names = list(model.feature_names_in_)
     except TypeError as exc:
