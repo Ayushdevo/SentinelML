@@ -4,7 +4,28 @@ import tempfile
 from pathlib import Path
 
 
+def _validate_report_keys(value, active=None):
+    if not isinstance(value, (dict, list, tuple)):
+        return
+    active = set() if active is None else active
+    if id(value) in active:
+        raise ValueError("Circular report JSON")
+    active.add(id(value))
+    try:
+        if isinstance(value, dict):
+            if any(not isinstance(key, str) for key in value):
+                raise ValueError("Report JSON object keys must be strings")
+            children = value.values()
+        else:
+            children = value
+        for child in children:
+            _validate_report_keys(child, active)
+    finally:
+        active.remove(id(value))
+
+
 def write_json_atomic(path, data):
+    _validate_report_keys(data)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = None
