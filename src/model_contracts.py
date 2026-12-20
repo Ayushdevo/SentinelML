@@ -26,7 +26,7 @@ def model_feature_order(model, expected):
         expected = list(expected)
     except TypeError as exc:
         raise ValueError("Expected feature schema must contain unique nonempty names") from exc
-    if (not expected or not all(isinstance(name, str) and name for name in expected)
+    if (not expected or not all(isinstance(name, str) and name.strip() for name in expected)
             or len(set(expected)) != len(expected)):
         raise ValueError("Expected feature schema must contain unique nonempty names")
     if not hasattr(model, "feature_names_in_"):
