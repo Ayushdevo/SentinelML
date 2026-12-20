@@ -10,11 +10,17 @@ class DataSanitizer:
     def sanitize_arrays(baseline: np.ndarray, current: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
         """Removes NaN and infinite values, ensuring non-empty clean arrays."""
         try:
-            baseline, current = np.asarray(baseline), np.asarray(current)
+            baseline, current = np.asanyarray(baseline), np.asanyarray(current)
             if baseline.ndim != 1 or current.ndim != 1:
                 raise ValueError("Distributions must be one-dimensional numeric samples")
             if np.iscomplexobj(baseline) or np.iscomplexobj(current):
                 raise ValueError("Distributions must contain real-valued samples")
+            # A masked observation is missing even if its underlying storage
+            # still contains a finite number or an outlier.
+            if np.ma.isMaskedArray(baseline):
+                baseline = baseline.compressed()
+            if np.ma.isMaskedArray(current):
+                current = current.compressed()
             baseline = baseline.astype(float, copy=False)
             current = current.astype(float, copy=False)
         except (TypeError, OverflowError) as exc:
