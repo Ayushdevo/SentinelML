@@ -1,7 +1,7 @@
-from numbers import Integral, Real
+from numbers import Integral
 
 import numpy as np
-from sentinelml.drift.sanitizer import DataSanitizer
+from sentinelml.drift.sanitizer import DataSanitizer, finite_real
 
 def _constant_reference_counts(baseline, current):
     """For a constant reference, bin by its exact value, not production extremes."""
@@ -49,9 +49,9 @@ def calculate_psi(baseline: np.ndarray, current: np.ndarray, num_buckets: int = 
     """Calculates the Population Stability Index between baseline and current data distributions."""
     if isinstance(num_buckets, bool) or not isinstance(num_buckets, Integral) or num_buckets < 2:
         raise ValueError("num_buckets must be an integer of at least two")
-    if (isinstance(epsilon, bool) or not isinstance(epsilon, Real)
-            or not np.isfinite(epsilon) or not 0 < epsilon < 1):
+    if not finite_real(epsilon) or not 0 < float(epsilon) < 1:
         raise ValueError("epsilon must be finite and strictly between zero and one")
+    epsilon = float(epsilon)
     baseline, current = DataSanitizer.sanitize_arrays(baseline, current)
 
     constant_counts = _constant_reference_counts(baseline, current)

@@ -1,7 +1,17 @@
 from numbers import Real
+import math
 
 import numpy as np
 from typing import Tuple
+
+def finite_real(value):
+    """Return whether a scalar is a finite, representable real (not a boolean)."""
+    try:
+        return (isinstance(value, Real) and not isinstance(value, (bool, np.bool_))
+                and math.isfinite(value))
+    except (OverflowError, TypeError):
+        return False
+
 
 class DataSanitizer:
     """Pre-cleans and validates numeric feature distributions before drift computation."""
@@ -36,8 +46,7 @@ class DataSanitizer:
     @staticmethod
     def is_constant_feature(data: np.ndarray, tolerance: float = 1e-8) -> bool:
         """Flag low-variance finite samples using an absolute standard-deviation tolerance."""
-        if (isinstance(tolerance, bool) or not isinstance(tolerance, Real)
-                or not np.isfinite(tolerance) or tolerance < 0):
+        if not finite_real(tolerance) or tolerance < 0:
             raise ValueError("tolerance must be a finite nonnegative number")
         clean, _ = DataSanitizer.sanitize_arrays(data, data)
         scale = np.max(np.abs(clean))
