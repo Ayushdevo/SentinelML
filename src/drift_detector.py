@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import ks_2samp
 from sentinelml.drift.psi import _constant_reference_counts, _reference_edges
+from sentinelml.drift.sanitizer import finite_real
 from src.artifacts import write_json_atomic
 
 
@@ -78,9 +79,9 @@ def classify_drift(psi, p_value):
     Combine PSI magnitude with KS statistical significance.
     """
 
-    if not np.isfinite(psi) or psi < 0:
+    if not finite_real(psi) or psi < 0:
         raise ValueError("PSI must be finite and nonnegative")
-    if not np.isfinite(p_value) or not 0 <= p_value <= 1:
+    if not finite_real(p_value) or not 0 <= p_value <= 1:
         raise ValueError("KS p-value must be finite and between zero and one")
 
     if psi >= 0.25:
