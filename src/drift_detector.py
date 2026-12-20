@@ -96,7 +96,15 @@ def classify_drift(psi, p_value):
 
 
 def adjust_p_values_holm(p_values):
-    p_values = np.asarray(p_values, dtype=float)
+    message = "KS p-values must be a one-dimensional sequence between zero and one"
+    if np.ma.is_masked(p_values):
+        raise ValueError(message)
+    raw = np.asarray(p_values)
+    if (raw.dtype.kind not in "iuf" or
+            (isinstance(p_values, (list, tuple)) and any(
+                isinstance(value, (bool, np.bool_)) for value in np.asarray(p_values, dtype=object).flat))):
+        raise ValueError(message)
+    p_values = raw.astype(float, copy=False)
     if (
         p_values.ndim != 1
         or not np.isfinite(p_values).all()
