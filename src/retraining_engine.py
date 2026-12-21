@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from src.artifacts import read_json, write_json_atomic
+from src.drift_detector import read_drift_inputs
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -25,7 +26,7 @@ def calculate_health():
 
     drift_report = read_monitoring_report(DRIFT_PATH, "Drift report")
     root_cause_report = read_monitoring_report(ROOT_CAUSE_PATH, "Root-cause contributions report")
-    production = pd.read_csv(PRODUCTION_PATH)
+    production = read_drift_inputs(PRODUCTION_PATH)
 
     total = len(production)
     if total == 0:
