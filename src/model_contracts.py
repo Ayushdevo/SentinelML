@@ -1,12 +1,16 @@
 """Validate fitted model metadata before using it to select prediction inputs."""
 from numbers import Real
+from collections.abc import Mapping, Set
 
 import numpy as np
 
 
 def positive_class_index(model):
     try:
-        classes = list(model.classes_)
+        raw = model.classes_
+        if isinstance(raw, (str, bytes, Mapping, Set)) or np.ma.is_masked(raw):
+            raise TypeError("ordered class metadata required")
+        classes = list(raw)
     except (AttributeError, TypeError) as exc:
         raise ValueError("Model must expose binary churn classes 0 and 1") from exc
     if (
@@ -20,7 +24,7 @@ def positive_class_index(model):
 
 
 def model_feature_order(model, expected):
-    if isinstance(expected, (str, bytes)):
+    if isinstance(expected, (str, bytes, Mapping, Set)) or np.ma.is_masked(expected):
         raise ValueError("Expected feature schema must contain unique nonempty names")
     try:
         expected = list(expected)
@@ -31,7 +35,7 @@ def model_feature_order(model, expected):
         raise ValueError("Expected feature schema must contain unique nonempty names")
     if not hasattr(model, "feature_names_in_"):
         return expected
-    if isinstance(model.feature_names_in_, (str, bytes)):
+    if isinstance(model.feature_names_in_, (str, bytes, Mapping, Set)) or np.ma.is_masked(model.feature_names_in_):
         raise ValueError("Model feature names do not match prediction schema")
     try:
         names = list(model.feature_names_in_)
