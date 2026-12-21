@@ -137,7 +137,7 @@ def read_drift_inputs(path):
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, strict=True)
         try:
-            header = next((row for row in reader if any(cell.strip() for cell in row)), [])
+            header = next((row for row in reader if row and not (len(row) == 1 and not row[0].strip())), [])
             if not header or any(not cell.strip() for cell in header):
                 raise ValueError(f"{Path(path).name} requires a header with named columns")
             if len(set(header)) != len(header):
