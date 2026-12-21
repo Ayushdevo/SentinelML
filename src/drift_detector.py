@@ -27,7 +27,15 @@ def calculate_psi(expected, actual, bins=10):
     PSI >= 0.25 -> Significant drift
     """
 
+    for sample in (expected, actual):
+        if np.ma.is_masked(sample):
+            raise ValueError("PSI samples must not contain masked values")
+        if isinstance(sample, (list, tuple)) and any(
+                isinstance(value, (bool, np.bool_)) for value in np.asarray(sample, dtype=object).flat):
+            raise ValueError("PSI samples must be numeric, not boolean")
     expected, actual = np.asarray(expected), np.asarray(actual)
+    if expected.dtype.kind not in "iuf" or actual.dtype.kind not in "iuf":
+        raise ValueError("PSI samples must be real numeric values")
     if np.iscomplexobj(expected) or np.iscomplexobj(actual):
         raise ValueError("PSI samples must be real-valued")
     expected = expected.astype(float, copy=False)
