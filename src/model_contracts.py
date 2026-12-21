@@ -51,6 +51,8 @@ def binary_probabilities(raw, rows):
     """Validate two-class probability rows without coercing mixed booleans."""
     message = "Model returned invalid class probabilities"
     try:
+        if np.ma.is_masked(raw):
+            raise ValueError(message)
         values = np.asarray(raw)
         if values.dtype.kind not in "iuf" or values.shape != (rows, 2):
             raise ValueError(message)
