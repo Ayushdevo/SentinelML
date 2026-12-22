@@ -98,7 +98,8 @@ def create_production_data(reference, *, n_samples=2500, seed=100):
     missing = sorted(required - set(reference.columns))
     if missing:
         raise ValueError(f"Production simulation is missing features: {', '.join(missing)}")
-    for feature in sorted(required):
+    # Every retained feature, not only the shifted subset, must remain usable.
+    for feature in reference.columns:
         values = reference[feature]
         if (not pd.api.types.is_numeric_dtype(values.dtype)
                 or pd.api.types.is_bool_dtype(values.dtype)
@@ -145,6 +146,8 @@ def create_production_data(reference, *, n_samples=2500, seed=100):
     production["usage_hours"] = production["usage_hours"].clip(lower=0)
     production["support_calls"] = production["support_calls"].clip(lower=0)
     production["engagement_score"] = production["engagement_score"].clip(0, 100)
+    if not np.isfinite(production.to_numpy(dtype=float)).all():
+        raise ValueError("Production simulation generated nonfinite observations")
     return production
 
 
