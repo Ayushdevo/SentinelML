@@ -1,4 +1,5 @@
 from numbers import Integral
+from collections.abc import Mapping, Set
 
 import numpy as np
 from typing import List, Dict, Any
@@ -7,7 +8,7 @@ class RootCauseExplainer:
     """Analyzes SHAP feature attribution matrices to rank root causes of model prediction failures."""
     
     def __init__(self, feature_names: List[str]):
-        if isinstance(feature_names, (str, bytes)):
+        if isinstance(feature_names, (str, bytes, Mapping, Set)) or np.ma.is_masked(feature_names):
             raise ValueError("feature_names must be a nonempty sequence of unique nonempty strings")
         try:
             names = list(feature_names)
@@ -31,6 +32,12 @@ class RootCauseExplainer:
             raise ValueError("top_k must be a positive integer")
         def real_matrix(values):
             try:
+                if np.ma.is_masked(values):
+                    raise ValueError("Masked SHAP values are unsupported")
+                if isinstance(values, (tuple, list)) and any(
+                    isinstance(item, (bool, np.bool_)) for item in np.asarray(values, dtype=object).flat
+                ):
+                    raise ValueError("Boolean SHAP values are unsupported")
                 matrix = np.asarray(values)
                 if matrix.dtype.kind not in "iuf":
                     raise ValueError("SHAP attributions must contain real numeric values")
