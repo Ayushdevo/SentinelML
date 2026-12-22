@@ -13,7 +13,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 from sklearn.model_selection import train_test_split
-from xgboost import XGBClassifier
+from src.drift_detector import read_drift_inputs
 
 from src.artifacts import write_json_atomic
 
@@ -25,11 +25,19 @@ MODEL_DIR = PROJECT_ROOT / "models"
 TARGET = "churn"
 
 
+def XGBClassifier(**kwargs):
+    """Load the training dependency only when fitting is required."""
+    from xgboost import XGBClassifier as classifier
+    return classifier(**kwargs)
+
+
 def train():
-    df = pd.read_csv(DATA_PATH)
+    df = read_drift_inputs(DATA_PATH)
     if TARGET not in df:
         raise ValueError(f"Training data is missing target column: {TARGET}")
-    if df[TARGET].isna().any() or set(df[TARGET].unique()) != {0, 1}:
+    if (not pd.api.types.is_numeric_dtype(df[TARGET])
+            or pd.api.types.is_bool_dtype(df[TARGET]) or pd.api.types.is_complex_dtype(df[TARGET])
+            or df[TARGET].isna().any() or set(df[TARGET].unique()) != {0, 1}):
         raise ValueError("Training target must contain both binary classes without missing values")
     if df.empty or df.isna().any().any():
         raise ValueError("Training features must contain nonempty, complete data")
@@ -38,7 +46,8 @@ def train():
 
     X = df.drop(columns=[TARGET])
     y = df[TARGET]
-    if X.shape[1] == 0 or not all(pd.api.types.is_numeric_dtype(dtype) for dtype in X.dtypes):
+    if X.shape[1] == 0 or not all(pd.api.types.is_numeric_dtype(dtype)
+            and not pd.api.types.is_bool_dtype(dtype) and not pd.api.types.is_complex_dtype(dtype) for dtype in X.dtypes):
         raise ValueError("Training features must be numeric and nonempty")
     if not np.isfinite(X.to_numpy(dtype=float)).all():
         raise ValueError("Training features must be finite")

@@ -5,7 +5,7 @@ from src import train as module
 
 def test_training_creates_nested_model_directory(tmp_path, monkeypatch):
     frame = pd.DataFrame({"feature": np.arange(20), "churn": [0, 1] * 10})
-    monkeypatch.setattr(module.pd, "read_csv", lambda _: frame)
+    monkeypatch.setattr(module, "read_drift_inputs", lambda _: frame)
     class Model:
         def fit(self, x, y): return self
         def predict(self, x): return np.zeros(len(x), dtype=int)
