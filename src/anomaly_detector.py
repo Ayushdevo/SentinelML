@@ -6,7 +6,8 @@ import pandas as pd
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
 from src.artifacts import write_csv_atomic
-from src.model_contracts import binary_probabilities, positive_class_index
+from src.model_contracts import binary_probabilities, positive_class_index, model_feature_order
+from src.drift_detector import read_drift_inputs
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -19,18 +20,21 @@ TARGET = "churn"
 
 
 def analyze_production():
-    reference = pd.read_csv(REFERENCE_PATH)
-    production = pd.read_csv(PRODUCTION_PATH)
+    reference = read_drift_inputs(REFERENCE_PATH)
+    production = read_drift_inputs(PRODUCTION_PATH)
     model = joblib.load(MODEL_PATH)
     positive_index = positive_class_index(model)
 
-    features = list(model.feature_names_in_) if hasattr(model, "feature_names_in_") else [
+    features = model_feature_order(model, [
         column for column in reference.columns if column != TARGET
-    ]
+    ])
     for name, frame in (("Reference", reference), ("Production", production)):
         missing = sorted(set(features) - set(frame.columns))
         if missing:
             raise ValueError(f"{name} data is missing model features: {', '.join(missing)}")
+        unexpected = sorted(set(frame.columns) - set(features) - {TARGET})
+        if unexpected:
+            raise ValueError(f"{name} data has unexpected features: {', '.join(unexpected)}")
         if frame.empty:
             raise ValueError(f"{name} data has no rows")
 
@@ -39,7 +43,9 @@ def analyze_production():
     X_reference = reference[features]
     X_production = production[features]
     for name, frame in (("Reference", X_reference), ("Production", X_production)):
-        if not all(pd.api.types.is_numeric_dtype(dtype) for dtype in frame.dtypes):
+        if not all(pd.api.types.is_numeric_dtype(dtype)
+                   and not pd.api.types.is_bool_dtype(dtype)
+                   and not pd.api.types.is_complex_dtype(dtype) for dtype in frame.dtypes):
             raise ValueError(f"{name} features must be numeric")
         if not np.isfinite(frame.to_numpy(dtype=float)).all():
             raise ValueError(f"{name} features contain missing or infinite values")
