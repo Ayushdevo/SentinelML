@@ -5,7 +5,7 @@ import numpy as np
 from typing import List, Dict, Any
 
 class RootCauseExplainer:
-    """Analyzes SHAP feature attribution matrices to rank root causes of model prediction failures."""
+    """Ranks shifts in mean absolute attribution, not established causal effects."""
     
     def __init__(self, feature_names: List[str]):
         if isinstance(feature_names, (str, bytes, Mapping, Set)) or np.ma.is_masked(feature_names):
@@ -26,7 +26,8 @@ class RootCauseExplainer:
         top_k: int = 3
     ) -> List[Dict[str, Any]]:
         """
-        Calculates mean absolute SHAP shift per feature and returns the top-k drivers of failure.
+        Calculates changes in mean absolute SHAP attribution per feature.
+        This is a descriptive ranking, not proof that a feature caused a failure.
         """
         if isinstance(top_k, bool) or not isinstance(top_k, Integral) or top_k < 1:
             raise ValueError("top_k must be a positive integer")
@@ -62,7 +63,8 @@ class RootCauseExplainer:
         degraded_mean_abs = mean_abs(degraded_shap_values)
         
         shift_magnitudes = np.abs(degraded_mean_abs - baseline_mean_abs)
-        top_indices = np.argsort(shift_magnitudes)[::-1][:top_k]
+        # Stable descending order resolves equal shifts by declared feature position.
+        top_indices = np.argsort(-shift_magnitudes, kind="stable")[:top_k]
         
         ranked_causes = []
         for rank, idx in enumerate(top_indices, start=1):
