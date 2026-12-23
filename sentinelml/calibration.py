@@ -34,16 +34,18 @@ def calibration_report(labels, probabilities, bins=10):
     if np.any((p < 0) | (p > 1)):
         raise ValueError("Probabilities must be between zero and one")
     assignments = np.minimum(np.searchsorted(np.arange(bins + 1, dtype=float) / bins, p, side="right") - 1, bins - 1)
+    counts = np.bincount(assignments, minlength=bins)
+    probability_sums = np.bincount(assignments, weights=p, minlength=bins)
+    label_sums = np.bincount(assignments, weights=y, minlength=bins)
     reliability = []
     weighted_error = 0.0
-    for index in range(bins):
-        selected = assignments == index
-        count = int(selected.sum())
+    for index in np.flatnonzero(counts):
+        count = int(counts[index])
         if count:
-            mean_probability = float(p[selected].mean())
-            observed_rate = float(y[selected].mean())
+            mean_probability = float(probability_sums[index] / count)
+            observed_rate = float(label_sums[index] / count)
             weighted_error += count * abs(mean_probability - observed_rate)
-            reliability.append({"lower":index/bins,"upper":(index+1)/bins,"count":count,
+            reliability.append({"lower":int(index)/bins,"upper":(int(index)+1)/bins,"count":count,
                                 "mean_probability":mean_probability,"observed_rate":observed_rate})
     return {"observations":len(y),"brier_score":float(np.mean((p-y)**2)),
             "expected_calibration_error":weighted_error/len(y),"bins":reliability}
