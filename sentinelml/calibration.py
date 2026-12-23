@@ -33,7 +33,7 @@ def calibration_report(labels, probabilities, bins=10):
         raise ValueError("Labels and probabilities must align with binary labels 0 or 1")
     if np.any((p < 0) | (p > 1)):
         raise ValueError("Probabilities must be between zero and one")
-    assignments = np.minimum(np.searchsorted(np.linspace(0, 1, bins + 1), p, side="right") - 1, bins - 1)
+    assignments = np.minimum(np.searchsorted(np.arange(bins + 1, dtype=float) / bins, p, side="right") - 1, bins - 1)
     reliability = []
     weighted_error = 0.0
     for index in range(bins):

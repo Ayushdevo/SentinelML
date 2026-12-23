@@ -438,6 +438,23 @@ models/drift_report.json
 
 ---
 
+# Evaluate probability calibration
+
+When verified outcomes become available, evaluate a saved CSV containing aligned binary
+`churn` labels and `churn_probability` predictions:
+
+```bash
+python -m src.evaluate_calibration labeled_predictions.csv --bins 10
+```
+
+The JSON report contains Brier score, equal-width expected calibration error (ECE), and
+per-bin observation counts, mean probabilities, and observed positive rates. These
+describe the supplied labeled sample; they do not measure calibration without labels,
+recalibrate the model, or prove future performance. Use `--label-column` and
+`--probability-column` for alternate header names.
+
+---
+
 # 🚨 Run Anomaly & Uncertainty Analysis
 
 ```bash
