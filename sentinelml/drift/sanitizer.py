@@ -20,7 +20,14 @@ class DataSanitizer:
     def sanitize_arrays(baseline: np.ndarray, current: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
         """Removes NaN and infinite values, ensuring non-empty clean arrays."""
         try:
+            for sample in (baseline, current):
+                if isinstance(sample, (list, tuple)) and any(
+                        isinstance(value, (bool, np.bool_))
+                        for value in np.asarray(sample, dtype=object).flat):
+                    raise ValueError("Distributions must contain real numeric samples, not boolean values")
             baseline, current = np.asanyarray(baseline), np.asanyarray(current)
+            if baseline.dtype.kind == "b" or current.dtype.kind == "b":
+                raise ValueError("Distributions must contain real numeric samples, not boolean values")
             if baseline.ndim != 1 or current.ndim != 1:
                 raise ValueError("Distributions must be one-dimensional numeric samples")
             if np.iscomplexobj(baseline) or np.iscomplexobj(current):
