@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.stats import ks_2samp
-from sentinelml.drift.psi import _constant_reference_counts, _reference_edges
+from sentinelml.drift.psi import _population_counts
 from sentinelml.drift.sanitizer import finite_real
 from src.artifacts import write_json_atomic
 
@@ -48,22 +48,7 @@ def calculate_psi(expected, actual, bins=10):
         raise ValueError("PSI requires finite numeric values")
     if isinstance(bins, bool) or not isinstance(bins, Integral) or bins < 2:
         raise ValueError("PSI bins must be an integer of at least two")
-    constant_counts = _constant_reference_counts(expected, actual)
-    if constant_counts is not None:
-        expected_counts, actual_counts = constant_counts
-    else:
-        # A low-cardinality count feature needs one bin per observed integer.
-        # Quantile edges otherwise merge adjacent categories when ties are frequent.
-        combined = np.unique(np.concatenate((expected, actual)))
-        if (2 <= len(combined) <= bins
-                and np.all(np.abs(combined) <= 2**53 - 1)
-                and np.all(combined == np.floor(combined))):
-            expected_counts = np.bincount(np.searchsorted(combined, expected), minlength=len(combined))
-            actual_counts = np.bincount(np.searchsorted(combined, actual), minlength=len(combined))
-        else:
-            breakpoints = _reference_edges(expected, bins)
-            expected_counts, _ = np.histogram(expected, bins=breakpoints)
-            actual_counts, _ = np.histogram(actual, bins=breakpoints)
+    expected_counts, actual_counts = _population_counts(expected, actual, bins)
 
     expected_pct = expected_counts / len(expected)
     actual_pct = actual_counts / len(actual)

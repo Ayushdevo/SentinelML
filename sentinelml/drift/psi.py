@@ -45,6 +45,22 @@ def _reference_edges(reference, count):
     return edges
 
 
+def _population_counts(baseline, current, num_buckets):
+    constant_counts = _constant_reference_counts(baseline, current)
+    if constant_counts is not None:
+        return constant_counts
+    combined = np.unique(np.concatenate((baseline, current)))
+    if (2 <= len(combined) <= num_buckets
+            and np.all(np.abs(combined) <= 2**53 - 1)
+            and np.all(combined == np.floor(combined))):
+        return (
+            np.bincount(np.searchsorted(combined, baseline), minlength=len(combined)),
+            np.bincount(np.searchsorted(combined, current), minlength=len(combined)),
+        )
+    bins = _reference_edges(baseline, num_buckets)
+    return np.histogram(baseline, bins=bins)[0], np.histogram(current, bins=bins)[0]
+
+
 def calculate_psi(baseline: np.ndarray, current: np.ndarray, num_buckets: int = 10, epsilon: float = 1e-4) -> float:
     """Calculates the Population Stability Index between baseline and current data distributions."""
     if isinstance(num_buckets, bool) or not isinstance(num_buckets, Integral) or num_buckets < 2:
@@ -54,14 +70,7 @@ def calculate_psi(baseline: np.ndarray, current: np.ndarray, num_buckets: int = 
     epsilon = float(epsilon)
     baseline, current = DataSanitizer.sanitize_arrays(baseline, current)
 
-    constant_counts = _constant_reference_counts(baseline, current)
-    if constant_counts is not None:
-        baseline_counts, current_counts = constant_counts
-    else:
-        bins = _reference_edges(baseline, num_buckets)
-
-        baseline_counts, _ = np.histogram(baseline, bins=bins)
-        current_counts, _ = np.histogram(current, bins=bins)
+    baseline_counts, current_counts = _population_counts(baseline, current, num_buckets)
 
     baseline_pct = baseline_counts / len(baseline)
     current_pct = current_counts / len(current)
