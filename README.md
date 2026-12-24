@@ -438,6 +438,16 @@ models/drift_report.json
 
 ---
 
+# Evaluate labeled model performance
+
+Evaluate saved binary predictions at a previously chosen operating threshold:
+
+```sh
+python -m src.evaluate_performance labeled_predictions.csv --threshold 0.5
+```
+
+The report includes confusion counts, precision/recall, balanced accuracy, ROC AUC and average precision when defined, plus the observed prevalence and predicted-positive rate. An undefined metric is JSON null rather than an invented zero. The example threshold is illustrative; choose a threshold on validation data and keep it fixed for subsequent monitoring.
+
 # Evaluate probability calibration
 
 When verified outcomes become available, evaluate a saved CSV containing aligned binary
