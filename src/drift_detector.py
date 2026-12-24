@@ -117,7 +117,7 @@ def adjust_p_values_holm(p_values):
     return adjusted.tolist()
 
 
-def read_drift_inputs(path):
+def read_drift_inputs(path, *, dtype=None):
     """Inspect the original header before pandas can rename duplicate columns."""
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, strict=True)
@@ -139,7 +139,7 @@ def read_drift_inputs(path):
         except csv.Error as exc:
             raise ValueError(f"{Path(path).name} contains malformed CSV") from exc
         stream.seek(0)
-        return pd.read_csv(stream)
+        return pd.read_csv(stream, dtype=dtype)
 
 
 def detect_drift():

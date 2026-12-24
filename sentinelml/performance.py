@@ -1,5 +1,5 @@
 """Offline binary classification metrics for delayed labels."""
-from numbers import Real
+from numbers import Integral, Real
 
 import numpy as np
 from sklearn.metrics import average_precision_score, roc_auc_score
@@ -17,6 +17,33 @@ def compare_performance(reference_labels, reference_probabilities, current_label
                     if current[name] is not None and reference[name] is not None else None)
              for name in names}
     return {"reference": reference, "current": current, "current_minus_reference": delta}
+
+
+def cohort_performance_report(labels, probabilities, groups, *, threshold=0.5, min_group_size=20):
+    """Descriptive per-cohort metrics; suppression is not a privacy guarantee."""
+    if (isinstance(min_group_size, (bool, np.bool_)) or not isinstance(min_group_size, Integral)
+            or min_group_size < 2):
+        raise ValueError("min_group_size must be an integer of at least two")
+    overall = performance_report(labels, probabilities, threshold=threshold)
+    y, p = np.asarray(labels), np.asarray(probabilities)
+    if np.ma.is_masked(groups):
+        raise ValueError("Cohort labels must not be masked")
+    group_labels = np.asarray(groups, dtype=object)
+    if group_labels.shape != y.shape or not all(isinstance(item, str) and item.strip() for item in group_labels):
+        raise ValueError("Cohort labels must be nonempty strings aligned with observations")
+    cohorts = {}
+    for index, group in enumerate(group_labels):
+        cohorts.setdefault(group, []).append(index)
+    rows = []
+    omitted_groups = omitted_rows = 0
+    for group, indices in sorted(cohorts.items()):
+        if len(indices) < min_group_size:
+            omitted_groups += 1
+            omitted_rows += len(indices)
+            continue
+        rows.append({"cohort": group, "metrics": performance_report(y[indices], p[indices], threshold=threshold)})
+    return {"overall": overall, "cohorts": rows, "minimum_cohort_size": int(min_group_size),
+            "omitted_cohorts": omitted_groups, "omitted_observations": omitted_rows}
 
 
 def performance_report(labels, probabilities, *, threshold=0.5):
