@@ -446,7 +446,7 @@ Evaluate saved binary predictions at a previously chosen operating threshold:
 python -m src.evaluate_performance labeled_predictions.csv --threshold 0.5
 ```
 
-The report includes confusion counts, precision/recall, balanced accuracy, ROC AUC and average precision when defined, plus the observed prevalence and predicted-positive rate. An undefined metric is JSON null rather than an invented zero. The example threshold is illustrative; choose a threshold on validation data and keep it fixed for subsequent monitoring.
+The report includes confusion counts, precision/recall, balanced accuracy, ROC AUC and average precision when defined, plus the observed prevalence and predicted-positive rate. Add `--reference-csv reference_predictions.csv` to compare current and reference metrics at the identical threshold, with signed current-minus-reference differences. Changes may reflect population composition or sample variation; the report does not establish causation. An undefined metric is JSON null rather than an invented zero. The example threshold is illustrative; choose a threshold on validation data and keep it fixed for subsequent monitoring.
 
 # Evaluate probability calibration
 

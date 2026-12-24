@@ -7,6 +7,18 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 from sentinelml.calibration import _numeric_vector
 
 
+def compare_performance(reference_labels, reference_probabilities, current_labels, current_probabilities, *, threshold=0.5):
+    """Descriptive current-minus-reference changes, preserving undefined metrics."""
+    reference = performance_report(reference_labels, reference_probabilities, threshold=threshold)
+    current = performance_report(current_labels, current_probabilities, threshold=threshold)
+    names = ("prevalence", "positive_prediction_rate", "accuracy", "precision", "recall",
+             "specificity", "f1", "balanced_accuracy", "roc_auc", "average_precision")
+    delta = {name: (current[name] - reference[name]
+                    if current[name] is not None and reference[name] is not None else None)
+             for name in names}
+    return {"reference": reference, "current": current, "current_minus_reference": delta}
+
+
 def performance_report(labels, probabilities, *, threshold=0.5):
     """Evaluate a supplied operating point; no fitting or threshold selection."""
     if (isinstance(threshold, (bool, np.bool_)) or not isinstance(threshold, Real)
