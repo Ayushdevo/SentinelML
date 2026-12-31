@@ -27,7 +27,14 @@ NON_FEATURE_COLUMNS = {
 }
 
 
-def analyze_root_causes():
+def analyze_root_causes(config=None):
+    exp = config.explainability if config is not None else None
+    high_label = config.uncertainty.high_risk_label if config is not None else "HIGH"
+    non_features = set(exp.non_feature_columns) if exp is not None else NON_FEATURE_COLUMNS
+    top_k = exp.top_k_drivers if exp is not None else 5
+    round_digits = exp.round_digits if exp is not None else 4
+    include_global = exp.include_global_importance if exp is not None else True
+    include_high = exp.include_high_risk_causes if exp is not None else True
 
     print("\nSENTINELML — ROOT CAUSE ANALYSIS")
     print("=" * 60)
@@ -39,7 +46,7 @@ def analyze_root_causes():
     features = [
         column
         for column in production.columns
-        if column not in NON_FEATURE_COLUMNS
+        if column not in non_features
     ]
     if hasattr(model, "feature_names_in_"):
         features = list(model.feature_names_in_)
@@ -121,7 +128,7 @@ def analyze_root_causes():
     # --------------------------------
 
     high_risk_mask = (
-        production["prediction_risk"] == "HIGH"
+        production["prediction_risk"] == high_label
     ).to_numpy()
 
     high_risk_count = int(
@@ -198,7 +205,7 @@ def analyze_root_causes():
 
         for feature, percent in list(
             high_risk_causes.items()
-        )[:5]:
+        )[:top_k]:
 
             print(
                 f"  {feature:22} "
@@ -211,18 +218,25 @@ def analyze_root_causes():
 
     report = {
         "high_risk_observations": high_risk_count,
-        "global_feature_importance": {
-            row["feature"]: round(
-                float(row["importance_percent"]),
-                4,
-            )
-            for _, row in importance.iterrows()
-        },
-        "high_risk_root_causes": {
-            feature: round(percent, 4)
-            for feature, percent
-            in high_risk_causes.items()
-        },
+        "global_feature_importance": (
+            {
+                row["feature"]: round(
+                    float(row["importance_percent"]),
+                    round_digits,
+                )
+                for _, row in importance.iterrows()
+            }
+            if include_global
+            else {}
+        ),
+        "high_risk_root_causes": (
+            {
+                feature: round(percent, round_digits)
+                for feature, percent in high_risk_causes.items()
+            }
+            if include_high
+            else {}
+        ),
     }
 
     write_json_atomic(OUTPUT_PATH, report)
