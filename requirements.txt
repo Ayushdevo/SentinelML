@@ -9,3 +9,5 @@ streamlit
 matplotlib
 fastapi
 uvicorn
+pyyaml
+tomli; python_version < "3.11"
