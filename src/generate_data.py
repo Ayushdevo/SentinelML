@@ -9,19 +9,44 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = PROJECT_ROOT / "data"
 
 
-def build_dataset(n_samples=10000):
+def build_dataset(n_samples=None, config=None):
+    dg = config.data_generation if config is not None else None
+    if n_samples is None:
+        n_samples = dg.n_samples if dg is not None else 10000
     if isinstance(n_samples, bool) or not isinstance(n_samples, int) or n_samples < 10:
         raise ValueError("n_samples must be an integer of at least 10")
+
+    n_features = dg.n_features if dg is not None else 8
+    n_informative = dg.n_informative if dg is not None else 6
+    n_redundant = dg.n_redundant if dg is not None else 1
+    n_clusters_per_class = dg.n_clusters_per_class if dg is not None else 2
+    class_weights = list(dg.class_weights) if dg is not None else [0.72, 0.28]
+    class_sep = dg.class_sep if dg is not None else 1.2
+    random_state = dg.random_state if dg is not None else RANDOM_STATE
+    target = config.training.target_column if config is not None else "churn"
+
     X, y = make_classification(
         n_samples=n_samples,
-        n_features=8,
-        n_informative=6,
-        n_redundant=1,
-        n_clusters_per_class=2,
-        weights=[0.72, 0.28],
-        class_sep=1.2,
-        random_state=RANDOM_STATE,
+        n_features=n_features,
+        n_informative=n_informative,
+        n_redundant=n_redundant,
+        n_clusters_per_class=n_clusters_per_class,
+        weights=class_weights,
+        class_sep=class_sep,
+        random_state=random_state,
     )
+
+    if config is not None and len(config.features) == n_features:
+        columns = list(config.features.keys())
+        df = pd.DataFrame(X, columns=columns)
+        for name, spec in config.features.items():
+            df[name] = np.clip(
+                spec.base_mean + df[name] * spec.base_std,
+                spec.min_value,
+                spec.max_value,
+            ).round(spec.round_digits)
+        df[target] = y
+        return df
 
     columns = [
         "tenure",
@@ -69,12 +94,12 @@ def build_dataset(n_samples=10000):
         3 + df["service_count"], 1, 8
     ).round(0)
 
-    df["churn"] = y
+    df[target] = y
 
     return df
 
 
-def create_production_data(reference):
+def create_production_data(reference, config=None):
     """
     Simulate a future production population where customer
     behaviour has changed.
@@ -82,13 +107,37 @@ def create_production_data(reference):
 
     if reference.empty:
         raise ValueError("Cannot simulate production data from an empty reference frame")
+    dg = config.data_generation if config is not None else None
+    sample_size = dg.production_sample_size if dg is not None else 2500
+    replace = dg.sample_with_replacement if dg is not None else True
+    prod_seed = dg.production_random_state if dg is not None else 100
+
     production = reference.sample(
-        n=2500,
-        replace=True,
-        random_state=100,
+        n=sample_size,
+        replace=replace,
+        random_state=prod_seed,
     ).copy()
 
-    rng = np.random.default_rng(100)
+    rng = np.random.default_rng(prod_seed)
+
+    if config is not None:
+        for name, spec in config.features.items():
+            if name not in production.columns:
+                continue
+            shift = spec.shift
+            if shift.kind == "additive_normal":
+                production[name] += rng.normal(
+                    loc=shift.loc, scale=shift.scale, size=len(production)
+                )
+            elif shift.kind == "multiplicative_normal":
+                production[name] *= rng.normal(
+                    loc=shift.loc, scale=shift.scale, size=len(production)
+                )
+            elif shift.kind == "additive_poisson":
+                production[name] += rng.poisson(
+                    lam=shift.lam, size=len(production)
+                )
+        return production
 
     # Intentional distribution shifts.
     production["monthly_charges"] += rng.normal(
