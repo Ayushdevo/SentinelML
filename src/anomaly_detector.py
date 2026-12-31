@@ -17,14 +17,26 @@ OUTPUT_PATH = PROJECT_ROOT / "models" / "production_analysis.csv"
 TARGET = "churn"
 
 
-def analyze_production():
+def analyze_production(config=None):
+    anom_cfg = config.anomaly if config is not None else None
+    unc_cfg = config.uncertainty if config is not None else None
+    target = config.training.target_column if config is not None else TARGET
+    decision_threshold = unc_cfg.decision_threshold if unc_cfg is not None else 0.5
+    high_uncertainty_threshold = (
+        unc_cfg.high_uncertainty_threshold if unc_cfg is not None else 0.60
+    )
+    prob_tol = unc_cfg.probability_tolerance if unc_cfg is not None else 1e-6
+    low_label = unc_cfg.low_risk_label if unc_cfg is not None else "LOW"
+    medium_label = unc_cfg.medium_risk_label if unc_cfg is not None else "MEDIUM"
+    high_label = unc_cfg.high_risk_label if unc_cfg is not None else "HIGH"
+
     reference = pd.read_csv(REFERENCE_PATH)
     production = pd.read_csv(PRODUCTION_PATH)
     model = joblib.load(MODEL_PATH)
     positive_index = positive_class_index(model)
 
     features = list(model.feature_names_in_) if hasattr(model, "feature_names_in_") else [
-        column for column in reference.columns if column != TARGET
+        column for column in reference.columns if column != target
     ]
     for name, frame in (("Reference", reference), ("Production", production)):
         missing = sorted(set(features) - set(frame.columns))
@@ -44,18 +56,28 @@ def analyze_production():
     # ----------------------------
     # 1. Scale features
     # ----------------------------
-    scaler = StandardScaler()
-
-    X_ref_scaled = scaler.fit_transform(X_reference)
-    X_prod_scaled = scaler.transform(X_production)
+    if anom_cfg is None or anom_cfg.scaler == "standard":
+        scaler = StandardScaler(
+            with_mean=anom_cfg.scale_with_mean if anom_cfg is not None else True,
+            with_std=anom_cfg.scale_with_std if anom_cfg is not None else True,
+        )
+        X_ref_scaled = scaler.fit_transform(X_reference)
+        X_prod_scaled = scaler.transform(X_production)
+    else:
+        X_ref_scaled = X_reference.to_numpy(dtype=float)
+        X_prod_scaled = X_production.to_numpy(dtype=float)
 
     # ----------------------------
     # 2. Isolation Forest
     # ----------------------------
     detector = IsolationForest(
-        n_estimators=300,
-        contamination=0.05,
-        random_state=42,
+        n_estimators=anom_cfg.n_estimators if anom_cfg is not None else 300,
+        contamination=anom_cfg.contamination if anom_cfg is not None else 0.05,
+        max_samples=anom_cfg.max_samples if anom_cfg is not None else "auto",
+        max_features=anom_cfg.max_features if anom_cfg is not None else 1.0,
+        bootstrap=anom_cfg.bootstrap if anom_cfg is not None else False,
+        random_state=anom_cfg.random_state if anom_cfg is not None else 42,
+        n_jobs=anom_cfg.n_jobs if anom_cfg is not None else None,
     )
 
     detector.fit(X_ref_scaled)
@@ -84,13 +106,13 @@ def analyze_production():
         class_probabilities.shape != (len(production), 2)
         or not np.isfinite(class_probabilities).all()
         or np.any((class_probabilities < 0) | (class_probabilities > 1))
-        or not np.allclose(class_probabilities.sum(axis=1), 1.0, rtol=0, atol=1e-6)
+        or not np.allclose(class_probabilities.sum(axis=1), 1.0, rtol=0, atol=prob_tol)
     ):
         raise ValueError("Model returned invalid class probabilities")
     probabilities = class_probabilities[:, positive_index]
 
     predictions = (
-        probabilities >= 0.5
+        probabilities >= decision_threshold
     ).astype(int)
 
     production["prediction"] = predictions
@@ -112,29 +134,31 @@ def analyze_production():
     production["uncertainty"] = uncertainty
 
     production["high_uncertainty"] = (
-        uncertainty >= 0.60
+        uncertainty >= high_uncertainty_threshold
     ).astype(int)
 
     # ----------------------------
     # 5. Combined risk
     # ----------------------------
 
+    high_cond = (
+        (production["is_anomaly"] == 1) | (production["high_uncertainty"] == 1)
+        if (unc_cfg is not None and unc_cfg.high_risk_operator == "or")
+        else (production["is_anomaly"] == 1) & (production["high_uncertainty"] == 1)
+    )
     production["prediction_risk"] = np.select(
         [
-            (
-                (production["is_anomaly"] == 1)
-                & (production["high_uncertainty"] == 1)
-            ),
+            high_cond,
             (
                 (production["is_anomaly"] == 1)
                 | (production["high_uncertainty"] == 1)
             ),
         ],
         [
-            "HIGH",
-            "MEDIUM",
+            high_label,
+            medium_label,
         ],
-        default="LOW",
+        default=low_label,
     )
 
     # ----------------------------
