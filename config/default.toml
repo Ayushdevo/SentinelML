@@ -1,0 +1,389 @@
+schema_version = "1.0.0"
+profile = "default"
+description = "Default SentinelML monitoring and inference configuration."
+
+[paths]
+data_dir = "data"
+models_dir = "models"
+reference_csv = "data/reference.csv"
+production_csv = "data/production.csv"
+baseline_model_joblib = "models/baseline_model.joblib"
+baseline_model_json = "models/baseline_model.json"
+baseline_metrics_json = "models/baseline_metrics.json"
+drift_report_json = "models/drift_report.json"
+production_analysis_csv = "models/production_analysis.csv"
+root_cause_report_json = "models/root_cause_report.json"
+model_health_report_json = "models/model_health_report.json"
+high_risk_export_csv = "models/high_risk_observations.csv"
+pipeline_manifest_json = "models/pipeline_manifest.json"
+
+[features.tenure]
+description = "Customer tenure length in months."
+dtype = "int"
+unit = "months"
+min_value = 1.0
+max_value = 72.0
+base_mean = 36.0
+base_std = 15.0
+round_digits = 0
+nullable = false
+
+[features.tenure.shift]
+kind = "none"
+loc = 0.0
+scale = 0.0
+lam = 0.0
+
+[features.monthly_charges]
+description = "Recurring monthly billing amount."
+dtype = "float"
+unit = "USD"
+min_value = 15.0
+max_value = 160.0
+base_mean = 70.0
+base_std = 20.0
+round_digits = 2
+nullable = false
+
+[features.monthly_charges.shift]
+kind = "additive_normal"
+loc = 18.0
+scale = 7.0
+lam = 0.0
+
+[features.usage_hours]
+description = "Active monthly product usage hours."
+dtype = "float"
+unit = "hours"
+min_value = 0.0
+max_value = 100.0
+base_mean = 45.0
+base_std = 12.0
+round_digits = 2
+nullable = false
+
+[features.usage_hours.shift]
+kind = "multiplicative_normal"
+loc = 0.78
+scale = 0.08
+lam = 0.0
+
+[features.support_calls]
+description = "Customer support calls placed during the billing cycle."
+dtype = "int"
+unit = "calls"
+min_value = 0.0
+max_value = 10.0
+base_mean = 2.0
+base_std = 1.5
+round_digits = 0
+nullable = false
+
+[features.support_calls.shift]
+kind = "additive_poisson"
+loc = 0.0
+scale = 0.0
+lam = 1.2
+
+[features.late_payments]
+description = "Count of late payments recorded."
+dtype = "int"
+unit = "payments"
+min_value = 0.0
+max_value = 8.0
+base_mean = 1.0
+base_std = 1.0
+round_digits = 0
+nullable = false
+
+[features.late_payments.shift]
+kind = "none"
+loc = 0.0
+scale = 0.0
+lam = 0.0
+
+[features.contract_score]
+description = "Normalized contract commitment score (0-100)."
+dtype = "float"
+unit = "score"
+min_value = 0.0
+max_value = 100.0
+base_mean = 50.0
+base_std = 15.0
+round_digits = 2
+nullable = false
+
+[features.contract_score.shift]
+kind = "none"
+loc = 0.0
+scale = 0.0
+lam = 0.0
+
+[features.engagement_score]
+description = "Normalized product engagement index (0-100)."
+dtype = "float"
+unit = "score"
+min_value = 0.0
+max_value = 100.0
+base_mean = 60.0
+base_std = 15.0
+round_digits = 2
+nullable = false
+
+[features.engagement_score.shift]
+kind = "additive_normal"
+loc = -12.0
+scale = 5.0
+lam = 0.0
+
+[features.service_count]
+description = "Number of active subscribed services."
+dtype = "int"
+unit = "services"
+min_value = 1.0
+max_value = 8.0
+base_mean = 3.0
+base_std = 1.0
+round_digits = 0
+nullable = false
+
+[features.service_count.shift]
+kind = "none"
+loc = 0.0
+scale = 0.0
+lam = 0.0
+
+[data_generation]
+n_samples = 10000
+train_split_rows = 7500
+production_sample_size = 2500
+n_features = 8
+n_informative = 6
+n_redundant = 1
+n_clusters_per_class = 2
+class_weights = [0.72, 0.28]
+class_sep = 1.2
+random_state = 42
+production_random_state = 100
+sample_with_replacement = true
+
+[training]
+target_column = "churn"
+test_size = 0.2
+stratify = true
+random_state = 42
+min_rows = 10
+min_examples_per_class = 2
+save_joblib = true
+save_json_booster = true
+save_metrics_report = true
+enabled_metrics = ["accuracy", "precision", "recall", "f1", "roc_auc"]
+
+[training.xgboost]
+n_estimators = 300
+max_depth = 5
+learning_rate = 0.05
+subsample = 0.85
+colsample_bytree = 0.85
+min_child_weight = 1.0
+gamma = 0.0
+reg_alpha = 0.0
+reg_lambda = 1.0
+scale_pos_weight = 1.0
+eval_metric = "logloss"
+tree_method = "hist"
+max_bin = 256
+n_jobs = -1
+random_state = 42
+
+[drift]
+enabled = true
+psi_bins = 10
+psi_moderate_threshold = 0.1
+psi_high_threshold = 0.25
+psi_epsilon = 1e-06
+psi_min_breakpoints = 3
+ks_alpha = 0.05
+ks_alternative = "two-sided"
+ks_method = "auto"
+p_value_adjustment = "holm"
+missing_shift_threshold = 0.1
+missing_shift_escalation_status = "MODERATE"
+reject_unexpected_columns = true
+allow_missing_values = true
+min_samples_per_feature = 1
+round_digits = 6
+drifted_statuses = ["MODERATE", "HIGH"]
+
+
+[anomaly]
+enabled = true
+algorithm = "isolation_forest"
+n_estimators = 300
+contamination = 0.05
+max_samples = "auto"
+max_features = 1.0
+bootstrap = false
+random_state = 42
+n_jobs = -1
+scaler = "standard"
+scale_with_mean = true
+scale_with_std = true
+
+[uncertainty]
+decision_threshold = 0.5
+high_uncertainty_threshold = 0.6
+medium_uncertainty_threshold = 0.3
+probability_tolerance = 1e-06
+low_risk_label = "LOW"
+medium_risk_label = "MEDIUM"
+high_risk_label = "HIGH"
+high_risk_operator = "and"
+compute_entropy = false
+compute_margin = false
+
+[explainability]
+enabled = true
+method = "tree_shap"
+top_k_drivers = 5
+max_background_samples = 1000
+check_additivity = false
+approximate = false
+normalize_percentages = true
+include_global_importance = true
+include_high_risk_causes = true
+round_digits = 4
+non_feature_columns = ["churn", "prediction", "churn_probability", "uncertainty", "high_uncertainty", "is_anomaly", "anomaly_score", "prediction_risk"]
+
+[health_scoring]
+drift_max_penalty = 40.0
+anomaly_max_penalty = 20.0
+anomaly_multiplier = 0.25
+uncertainty_max_penalty = 25.0
+uncertainty_multiplier = 0.3
+high_risk_max_penalty = 15.0
+high_risk_multiplier = 1.5
+healthy_min_score = 85.0
+watch_min_score = 70.0
+degraded_min_score = 50.0
+score_round_digits = 2
+metric_round_digits = 4
+top_root_causes_limit = 5
+scoring_note = "Heuristic monitoring score; retraining requires review and labeled validation, not automatic deployment."
+
+[retraining]
+enabled = true
+max_drift_ratio = 0.4
+max_anomaly_rate = 0.1
+max_uncertainty_rate = 0.1
+max_high_risk_rate = 0.02
+min_health_score = 70.0
+require_manual_review = true
+min_cooldown_hours = 24
+auto_trigger_enabled = false
+severity_on_trigger = "WARNING"
+drift_reason_message = "Significant drift detected across a large proportion of input features."
+anomaly_reason_message = "Production anomaly rate exceeded threshold."
+uncertainty_reason_message = "High prediction uncertainty exceeded threshold."
+high_risk_reason_message = "High-risk prediction rate exceeded threshold."
+health_score_reason_message = "Overall model health score fell below threshold."
+
+[api]
+title = "SentinelML API"
+description = "ML prediction and model-health monitoring API"
+version = "1.0.0"
+host = "127.0.0.1"
+port = 8000
+workers = 1
+reload = false
+log_level = "info"
+request_timeout_seconds = 30.0
+min_batch_size = 1
+max_batch_size = 100
+allow_cors = false
+cors_origins = []
+enable_docs = true
+enable_health_endpoint = true
+enable_metrics_endpoint = true
+enable_ready_endpoint = true
+enable_batch_endpoint = true
+decision_threshold = 0.5
+high_uncertainty_threshold = 0.6
+probability_tolerance = 1e-06
+cache_model = true
+expose_error_details = false
+
+[dashboard]
+title = "SentinelML Monitoring Dashboard"
+page_icon = "\ud83d\udee1\ufe0f"
+layout = "wide"
+theme = "system"
+auto_refresh_seconds = 0
+show_psi_chart = true
+show_ks_table = true
+show_risk_distribution = true
+show_shap_drivers = true
+show_high_risk_table = true
+top_n_drivers = 5
+max_high_risk_rows = 200
+csv_export_enabled = true
+csv_export_filename = "high_risk_observations.csv"
+number_precision = 2
+psi_warning_color = "#f59e0b"
+psi_critical_color = "#ef4444"
+healthy_color = "#10b981"
+watch_color = "#f59e0b"
+degraded_color = "#f97316"
+critical_color = "#dc2626"
+
+[logging]
+level = "INFO"
+format = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+date_format = "%Y-%m-%dT%H:%M:%S%z"
+json_logs = false
+log_to_file = false
+log_file_path = "logs/sentinelml.log"
+max_bytes = 10485760
+backup_count = 5
+include_timestamps = true
+redact_sensitive_fields = true
+
+[alerting]
+enabled = false
+on_drift_moderate = false
+on_drift_high = true
+on_health_degraded = true
+on_health_critical = true
+on_retraining_recommended = true
+on_anomaly_spike = true
+anomaly_spike_threshold = 0.15
+cooldown_minutes = 60
+deduplicate = true
+webhook_url_env = "SENTINELML_ALERT_WEBHOOK_URL"
+slack_channel = ""
+email_recipients_env = "SENTINELML_ALERT_EMAILS"
+timeout_seconds = 10.0
+max_retries = 3
+
+[observability]
+prometheus_enabled = false
+prometheus_port = 9090
+prometheus_prefix = "sentinelml"
+trace_enabled = false
+service_name = "sentinelml"
+environment = "development"
+emit_feature_histograms = false
+emit_latency_buckets = true
+
+[pipeline]
+fail_fast = true
+auto_generate_data = true
+auto_train_model = true
+skip_drift = false
+skip_anomaly = false
+skip_explainability = false
+skip_health = false
+dry_run = false
+atomic_writes = true
+save_run_manifest = true
+verbose = true

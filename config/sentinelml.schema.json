@@ -1,0 +1,1800 @@
+{
+    "$defs": {
+        "AlertingConfig": {
+            "additionalProperties": false,
+            "description": "Notification routing and throttling settings for monitoring alerts.",
+            "properties": {
+                "enabled": {
+                    "default": false,
+                    "title": "Enabled",
+                    "type": "boolean"
+                },
+                "on_drift_moderate": {
+                    "default": false,
+                    "title": "On Drift Moderate",
+                    "type": "boolean"
+                },
+                "on_drift_high": {
+                    "default": true,
+                    "title": "On Drift High",
+                    "type": "boolean"
+                },
+                "on_health_degraded": {
+                    "default": true,
+                    "title": "On Health Degraded",
+                    "type": "boolean"
+                },
+                "on_health_critical": {
+                    "default": true,
+                    "title": "On Health Critical",
+                    "type": "boolean"
+                },
+                "on_retraining_recommended": {
+                    "default": true,
+                    "title": "On Retraining Recommended",
+                    "type": "boolean"
+                },
+                "on_anomaly_spike": {
+                    "default": true,
+                    "title": "On Anomaly Spike",
+                    "type": "boolean"
+                },
+                "anomaly_spike_threshold": {
+                    "default": 0.15,
+                    "maximum": 1.0,
+                    "minimum": 0.0,
+                    "title": "Anomaly Spike Threshold",
+                    "type": "number"
+                },
+                "cooldown_minutes": {
+                    "default": 60,
+                    "maximum": 10080,
+                    "minimum": 0,
+                    "title": "Cooldown Minutes",
+                    "type": "integer"
+                },
+                "deduplicate": {
+                    "default": true,
+                    "title": "Deduplicate",
+                    "type": "boolean"
+                },
+                "webhook_url_env": {
+                    "default": "SENTINELML_ALERT_WEBHOOK_URL",
+                    "title": "Webhook Url Env",
+                    "type": "string"
+                },
+                "slack_channel": {
+                    "default": "",
+                    "title": "Slack Channel",
+                    "type": "string"
+                },
+                "email_recipients_env": {
+                    "default": "SENTINELML_ALERT_EMAILS",
+                    "title": "Email Recipients Env",
+                    "type": "string"
+                },
+                "timeout_seconds": {
+                    "default": 10.0,
+                    "exclusiveMinimum": 0.0,
+                    "maximum": 120.0,
+                    "title": "Timeout Seconds",
+                    "type": "number"
+                },
+                "max_retries": {
+                    "default": 3,
+                    "maximum": 10,
+                    "minimum": 0,
+                    "title": "Max Retries",
+                    "type": "integer"
+                }
+            },
+            "title": "AlertingConfig",
+            "type": "object"
+        },
+        "AnomalyConfig": {
+            "additionalProperties": false,
+            "description": "Outlier detection model and preprocessing settings.",
+            "properties": {
+                "enabled": {
+                    "default": true,
+                    "title": "Enabled",
+                    "type": "boolean"
+                },
+                "algorithm": {
+                    "const": "isolation_forest",
+                    "default": "isolation_forest",
+                    "title": "Algorithm",
+                    "type": "string"
+                },
+                "n_estimators": {
+                    "default": 300,
+                    "maximum": 5000,
+                    "minimum": 10,
+                    "title": "N Estimators",
+                    "type": "integer"
+                },
+                "contamination": {
+                    "default": 0.05,
+                    "exclusiveMinimum": 0.0,
+                    "maximum": 0.5,
+                    "title": "Contamination",
+                    "type": "number"
+                },
+                "max_samples": {
+                    "anyOf": [
+                        {
+                            "const": "auto",
+                            "type": "string"
+                        },
+                        {
+                            "type": "integer"
+                        },
+                        {
+                            "type": "number"
+                        }
+                    ],
+                    "default": "auto",
+                    "title": "Max Samples"
+                },
+                "max_features": {
+                    "default": 1.0,
+                    "exclusiveMinimum": 0.0,
+                    "maximum": 1.0,
+                    "title": "Max Features",
+                    "type": "number"
+                },
+                "bootstrap": {
+                    "default": false,
+                    "title": "Bootstrap",
+                    "type": "boolean"
+                },
+                "random_state": {
+                    "default": 42,
+                    "minimum": 0,
+                    "title": "Random State",
+                    "type": "integer"
+                },
+                "n_jobs": {
+                    "default": -1,
+                    "minimum": -1,
+                    "title": "N Jobs",
+                    "type": "integer"
+                },
+                "scaler": {
+                    "default": "standard",
+                    "enum": [
+                        "standard",
+                        "none"
+                    ],
+                    "title": "Scaler",
+                    "type": "string"
+                },
+                "scale_with_mean": {
+                    "default": true,
+                    "title": "Scale With Mean",
+                    "type": "boolean"
+                },
+                "scale_with_std": {
+                    "default": true,
+                    "title": "Scale With Std",
+                    "type": "boolean"
+                }
+            },
+            "title": "AnomalyConfig",
+            "type": "object"
+        },
+        "ApiConfig": {
+            "additionalProperties": false,
+            "description": "FastAPI inference and monitoring service configuration.",
+            "properties": {
+                "title": {
+                    "default": "SentinelML API",
+                    "minLength": 1,
+                    "title": "Title",
+                    "type": "string"
+                },
+                "description": {
+                    "default": "ML prediction and model-health monitoring API",
+                    "title": "Description",
+                    "type": "string"
+                },
+                "version": {
+                    "default": "1.0.0",
+                    "minLength": 1,
+                    "title": "Version",
+                    "type": "string"
+                },
+                "host": {
+                    "default": "127.0.0.1",
+                    "minLength": 1,
+                    "title": "Host",
+                    "type": "string"
+                },
+                "port": {
+                    "default": 8000,
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "title": "Port",
+                    "type": "integer"
+                },
+                "workers": {
+                    "default": 1,
+                    "maximum": 64,
+                    "minimum": 1,
+                    "title": "Workers",
+                    "type": "integer"
+                },
+                "reload": {
+                    "default": false,
+                    "title": "Reload",
+                    "type": "boolean"
+                },
+                "log_level": {
+                    "default": "info",
+                    "enum": [
+                        "debug",
+                        "info",
+                        "warning",
+                        "error",
+                        "critical"
+                    ],
+                    "title": "Log Level",
+                    "type": "string"
+                },
+                "request_timeout_seconds": {
+                    "default": 30.0,
+                    "exclusiveMinimum": 0.0,
+                    "maximum": 600.0,
+                    "title": "Request Timeout Seconds",
+                    "type": "number"
+                },
+                "min_batch_size": {
+                    "default": 1,
+                    "minimum": 1,
+                    "title": "Min Batch Size",
+                    "type": "integer"
+                },
+                "max_batch_size": {
+                    "default": 100,
+                    "maximum": 10000,
+                    "minimum": 1,
+                    "title": "Max Batch Size",
+                    "type": "integer"
+                },
+                "allow_cors": {
+                    "default": false,
+                    "title": "Allow Cors",
+                    "type": "boolean"
+                },
+                "cors_origins": {
+                    "items": {
+                        "type": "string"
+                    },
+                    "title": "Cors Origins",
+                    "type": "array"
+                },
+                "enable_docs": {
+                    "default": true,
+                    "title": "Enable Docs",
+                    "type": "boolean"
+                },
+                "enable_health_endpoint": {
+                    "default": true,
+                    "title": "Enable Health Endpoint",
+                    "type": "boolean"
+                },
+                "enable_metrics_endpoint": {
+                    "default": true,
+                    "title": "Enable Metrics Endpoint",
+                    "type": "boolean"
+                },
+                "enable_ready_endpoint": {
+                    "default": true,
+                    "title": "Enable Ready Endpoint",
+                    "type": "boolean"
+                },
+                "enable_batch_endpoint": {
+                    "default": true,
+                    "title": "Enable Batch Endpoint",
+                    "type": "boolean"
+                },
+                "decision_threshold": {
+                    "default": 0.5,
+                    "exclusiveMaximum": 1.0,
+                    "exclusiveMinimum": 0.0,
+                    "title": "Decision Threshold",
+                    "type": "number"
+                },
+                "high_uncertainty_threshold": {
+                    "default": 0.6,
+                    "maximum": 1.0,
+                    "minimum": 0.0,
+                    "title": "High Uncertainty Threshold",
+                    "type": "number"
+                },
+                "probability_tolerance": {
+                    "default": 1e-06,
+                    "exclusiveMinimum": 0.0,
+                    "maximum": 0.01,
+                    "title": "Probability Tolerance",
+                    "type": "number"
+                },
+                "cache_model": {
+                    "default": true,
+                    "title": "Cache Model",
+                    "type": "boolean"
+                },
+                "expose_error_details": {
+                    "default": false,
+                    "title": "Expose Error Details",
+                    "type": "boolean"
+                }
+            },
+            "title": "ApiConfig",
+            "type": "object"
+        },
+        "DashboardConfig": {
+            "additionalProperties": false,
+            "description": "Streamlit monitoring dashboard presentation and export settings.",
+            "properties": {
+                "title": {
+                    "default": "SentinelML Monitoring Dashboard",
+                    "minLength": 1,
+                    "title": "Title",
+                    "type": "string"
+                },
+                "page_icon": {
+                    "default": "\ud83d\udee1\ufe0f",
+                    "minLength": 1,
+                    "title": "Page Icon",
+                    "type": "string"
+                },
+                "layout": {
+                    "default": "wide",
+                    "enum": [
+                        "wide",
+                        "centered"
+                    ],
+                    "title": "Layout",
+                    "type": "string"
+                },
+                "theme": {
+                    "default": "system",
+                    "enum": [
+                        "light",
+                        "dark",
+                        "system"
+                    ],
+                    "title": "Theme",
+                    "type": "string"
+                },
+                "auto_refresh_seconds": {
+                    "default": 0,
+                    "maximum": 3600,
+                    "minimum": 0,
+                    "title": "Auto Refresh Seconds",
+                    "type": "integer"
+                },
+                "show_psi_chart": {
+                    "default": true,
+                    "title": "Show Psi Chart",
+                    "type": "boolean"
+                },
+                "show_ks_table": {
+                    "default": true,
+                    "title": "Show Ks Table",
+                    "type": "boolean"
+                },
+                "show_risk_distribution": {
+                    "default": true,
+                    "title": "Show Risk Distribution",
+                    "type": "boolean"
+                },
+                "show_shap_drivers": {
+                    "default": true,
+                    "title": "Show Shap Drivers",
+                    "type": "boolean"
+                },
+                "show_high_risk_table": {
+                    "default": true,
+                    "title": "Show High Risk Table",
+                    "type": "boolean"
+                },
+                "top_n_drivers": {
+                    "default": 5,
+                    "maximum": 50,
+                    "minimum": 1,
+                    "title": "Top N Drivers",
+                    "type": "integer"
+                },
+                "max_high_risk_rows": {
+                    "default": 200,
+                    "maximum": 10000,
+                    "minimum": 1,
+                    "title": "Max High Risk Rows",
+                    "type": "integer"
+                },
+                "csv_export_enabled": {
+                    "default": true,
+                    "title": "Csv Export Enabled",
+                    "type": "boolean"
+                },
+                "csv_export_filename": {
+                    "default": "high_risk_observations.csv",
+                    "minLength": 1,
+                    "title": "Csv Export Filename",
+                    "type": "string"
+                },
+                "number_precision": {
+                    "default": 2,
+                    "maximum": 8,
+                    "minimum": 0,
+                    "title": "Number Precision",
+                    "type": "integer"
+                },
+                "psi_warning_color": {
+                    "default": "#f59e0b",
+                    "title": "Psi Warning Color",
+                    "type": "string"
+                },
+                "psi_critical_color": {
+                    "default": "#ef4444",
+                    "title": "Psi Critical Color",
+                    "type": "string"
+                },
+                "healthy_color": {
+                    "default": "#10b981",
+                    "title": "Healthy Color",
+                    "type": "string"
+                },
+                "watch_color": {
+                    "default": "#f59e0b",
+                    "title": "Watch Color",
+                    "type": "string"
+                },
+                "degraded_color": {
+                    "default": "#f97316",
+                    "title": "Degraded Color",
+                    "type": "string"
+                },
+                "critical_color": {
+                    "default": "#dc2626",
+                    "title": "Critical Color",
+                    "type": "string"
+                }
+            },
+            "title": "DashboardConfig",
+            "type": "object"
+        },
+        "DataGenerationConfig": {
+            "additionalProperties": false,
+            "description": "Synthetic reference and drifted production dataset configuration.",
+            "properties": {
+                "n_samples": {
+                    "default": 10000,
+                    "maximum": 1000000,
+                    "minimum": 20,
+                    "title": "N Samples",
+                    "type": "integer"
+                },
+                "train_split_rows": {
+                    "default": 7500,
+                    "minimum": 10,
+                    "title": "Train Split Rows",
+                    "type": "integer"
+                },
+                "production_sample_size": {
+                    "default": 2500,
+                    "maximum": 1000000,
+                    "minimum": 10,
+                    "title": "Production Sample Size",
+                    "type": "integer"
+                },
+                "n_features": {
+                    "default": 8,
+                    "maximum": 200,
+                    "minimum": 2,
+                    "title": "N Features",
+                    "type": "integer"
+                },
+                "n_informative": {
+                    "default": 6,
+                    "minimum": 1,
+                    "title": "N Informative",
+                    "type": "integer"
+                },
+                "n_redundant": {
+                    "default": 1,
+                    "minimum": 0,
+                    "title": "N Redundant",
+                    "type": "integer"
+                },
+                "n_clusters_per_class": {
+                    "default": 2,
+                    "maximum": 10,
+                    "minimum": 1,
+                    "title": "N Clusters Per Class",
+                    "type": "integer"
+                },
+                "class_weights": {
+                    "default": [
+                        0.72,
+                        0.28
+                    ],
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "prefixItems": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "number"
+                        }
+                    ],
+                    "title": "Class Weights",
+                    "type": "array"
+                },
+                "class_sep": {
+                    "default": 1.2,
+                    "exclusiveMinimum": 0.0,
+                    "title": "Class Sep",
+                    "type": "number"
+                },
+                "random_state": {
+                    "default": 42,
+                    "minimum": 0,
+                    "title": "Random State",
+                    "type": "integer"
+                },
+                "production_random_state": {
+                    "default": 100,
+                    "minimum": 0,
+                    "title": "Production Random State",
+                    "type": "integer"
+                },
+                "sample_with_replacement": {
+                    "default": true,
+                    "title": "Sample With Replacement",
+                    "type": "boolean"
+                }
+            },
+            "title": "DataGenerationConfig",
+            "type": "object"
+        },
+        "DriftConfig": {
+            "additionalProperties": false,
+            "description": "Population Stability Index (PSI) and Kolmogorov-Smirnov drift detection settings.",
+            "properties": {
+                "enabled": {
+                    "default": true,
+                    "title": "Enabled",
+                    "type": "boolean"
+                },
+                "psi_bins": {
+                    "default": 10,
+                    "maximum": 200,
+                    "minimum": 2,
+                    "title": "Psi Bins",
+                    "type": "integer"
+                },
+                "psi_moderate_threshold": {
+                    "default": 0.1,
+                    "minimum": 0.0,
+                    "title": "Psi Moderate Threshold",
+                    "type": "number"
+                },
+                "psi_high_threshold": {
+                    "default": 0.25,
+                    "exclusiveMinimum": 0.0,
+                    "title": "Psi High Threshold",
+                    "type": "number"
+                },
+                "psi_epsilon": {
+                    "default": 1e-06,
+                    "exclusiveMaximum": 0.1,
+                    "exclusiveMinimum": 0.0,
+                    "title": "Psi Epsilon",
+                    "type": "number"
+                },
+                "psi_min_breakpoints": {
+                    "default": 3,
+                    "maximum": 20,
+                    "minimum": 2,
+                    "title": "Psi Min Breakpoints",
+                    "type": "integer"
+                },
+                "ks_alpha": {
+                    "default": 0.05,
+                    "exclusiveMaximum": 1.0,
+                    "exclusiveMinimum": 0.0,
+                    "title": "Ks Alpha",
+                    "type": "number"
+                },
+                "ks_alternative": {
+                    "default": "two-sided",
+                    "enum": [
+                        "two-sided",
+                        "less",
+                        "greater"
+                    ],
+                    "title": "Ks Alternative",
+                    "type": "string"
+                },
+                "ks_method": {
+                    "default": "auto",
+                    "enum": [
+                        "auto",
+                        "exact",
+                        "asymp"
+                    ],
+                    "title": "Ks Method",
+                    "type": "string"
+                },
+                "p_value_adjustment": {
+                    "default": "holm",
+                    "enum": [
+                        "holm",
+                        "bonferroni",
+                        "none"
+                    ],
+                    "title": "P Value Adjustment",
+                    "type": "string"
+                },
+                "missing_shift_threshold": {
+                    "default": 0.1,
+                    "maximum": 1.0,
+                    "minimum": 0.0,
+                    "title": "Missing Shift Threshold",
+                    "type": "number"
+                },
+                "missing_shift_escalation_status": {
+                    "default": "MODERATE",
+                    "enum": [
+                        "LOW",
+                        "MODERATE",
+                        "HIGH"
+                    ],
+                    "title": "Missing Shift Escalation Status",
+                    "type": "string"
+                },
+                "reject_unexpected_columns": {
+                    "default": true,
+                    "title": "Reject Unexpected Columns",
+                    "type": "boolean"
+                },
+                "allow_missing_values": {
+                    "default": true,
+                    "title": "Allow Missing Values",
+                    "type": "boolean"
+                },
+                "min_samples_per_feature": {
+                    "default": 1,
+                    "minimum": 1,
+                    "title": "Min Samples Per Feature",
+                    "type": "integer"
+                },
+                "round_digits": {
+                    "default": 6,
+                    "maximum": 12,
+                    "minimum": 1,
+                    "title": "Round Digits",
+                    "type": "integer"
+                },
+                "drifted_statuses": {
+                    "items": {
+                        "enum": [
+                            "LOW",
+                            "MODERATE",
+                            "HIGH"
+                        ],
+                        "type": "string"
+                    },
+                    "title": "Drifted Statuses",
+                    "type": "array"
+                },
+                "per_feature_overrides": {
+                    "additionalProperties": {
+                        "$ref": "#/$defs/FeatureDriftOverride"
+                    },
+                    "title": "Per Feature Overrides",
+                    "type": "object"
+                }
+            },
+            "title": "DriftConfig",
+            "type": "object"
+        },
+        "ExplainabilityConfig": {
+            "additionalProperties": false,
+            "description": "SHAP attribution and root-cause analysis configuration.",
+            "properties": {
+                "enabled": {
+                    "default": true,
+                    "title": "Enabled",
+                    "type": "boolean"
+                },
+                "method": {
+                    "const": "tree_shap",
+                    "default": "tree_shap",
+                    "title": "Method",
+                    "type": "string"
+                },
+                "top_k_drivers": {
+                    "default": 5,
+                    "maximum": 100,
+                    "minimum": 1,
+                    "title": "Top K Drivers",
+                    "type": "integer"
+                },
+                "max_background_samples": {
+                    "default": 1000,
+                    "maximum": 100000,
+                    "minimum": 10,
+                    "title": "Max Background Samples",
+                    "type": "integer"
+                },
+                "check_additivity": {
+                    "default": false,
+                    "title": "Check Additivity",
+                    "type": "boolean"
+                },
+                "approximate": {
+                    "default": false,
+                    "title": "Approximate",
+                    "type": "boolean"
+                },
+                "normalize_percentages": {
+                    "default": true,
+                    "title": "Normalize Percentages",
+                    "type": "boolean"
+                },
+                "include_global_importance": {
+                    "default": true,
+                    "title": "Include Global Importance",
+                    "type": "boolean"
+                },
+                "include_high_risk_causes": {
+                    "default": true,
+                    "title": "Include High Risk Causes",
+                    "type": "boolean"
+                },
+                "round_digits": {
+                    "default": 4,
+                    "maximum": 10,
+                    "minimum": 1,
+                    "title": "Round Digits",
+                    "type": "integer"
+                },
+                "non_feature_columns": {
+                    "items": {
+                        "type": "string"
+                    },
+                    "title": "Non Feature Columns",
+                    "type": "array"
+                }
+            },
+            "title": "ExplainabilityConfig",
+            "type": "object"
+        },
+        "FeatureDriftOverride": {
+            "additionalProperties": false,
+            "description": "Optional per-feature drift threshold overrides.",
+            "properties": {
+                "psi_moderate_threshold": {
+                    "anyOf": [
+                        {
+                            "minimum": 0.0,
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Psi Moderate Threshold"
+                },
+                "psi_high_threshold": {
+                    "anyOf": [
+                        {
+                            "exclusiveMinimum": 0.0,
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Psi High Threshold"
+                },
+                "ks_alpha": {
+                    "anyOf": [
+                        {
+                            "exclusiveMaximum": 1.0,
+                            "exclusiveMinimum": 0.0,
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Ks Alpha"
+                },
+                "missing_shift_threshold": {
+                    "anyOf": [
+                        {
+                            "maximum": 1.0,
+                            "minimum": 0.0,
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Missing Shift Threshold"
+                },
+                "psi_bins": {
+                    "anyOf": [
+                        {
+                            "maximum": 200,
+                            "minimum": 2,
+                            "type": "integer"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Psi Bins"
+                }
+            },
+            "title": "FeatureDriftOverride",
+            "type": "object"
+        },
+        "FeatureSchemaEntry": {
+            "additionalProperties": false,
+            "description": "Schema, bounds, and synthetic transform metadata for a single model feature.",
+            "properties": {
+                "description": {
+                    "default": "",
+                    "description": "Human-readable feature description.",
+                    "title": "Description",
+                    "type": "string"
+                },
+                "dtype": {
+                    "default": "float",
+                    "description": "Expected numeric dtype.",
+                    "enum": [
+                        "float",
+                        "int"
+                    ],
+                    "title": "Dtype",
+                    "type": "string"
+                },
+                "unit": {
+                    "default": "",
+                    "description": "Measurement unit for dashboard/docs display.",
+                    "title": "Unit",
+                    "type": "string"
+                },
+                "min_value": {
+                    "default": 0.0,
+                    "description": "Minimum expected feature value.",
+                    "title": "Min Value",
+                    "type": "number"
+                },
+                "max_value": {
+                    "default": 100.0,
+                    "description": "Maximum expected feature value.",
+                    "title": "Max Value",
+                    "type": "number"
+                },
+                "base_mean": {
+                    "default": 0.0,
+                    "description": "Synthetic generation baseline mean/offset.",
+                    "title": "Base Mean",
+                    "type": "number"
+                },
+                "base_std": {
+                    "default": 1.0,
+                    "description": "Synthetic generation scale multiplier.",
+                    "exclusiveMinimum": 0.0,
+                    "title": "Base Std",
+                    "type": "number"
+                },
+                "round_digits": {
+                    "default": 2,
+                    "description": "Decimal rounding precision.",
+                    "maximum": 8,
+                    "minimum": 0,
+                    "title": "Round Digits",
+                    "type": "integer"
+                },
+                "nullable": {
+                    "default": false,
+                    "description": "Whether missing values are allowed.",
+                    "title": "Nullable",
+                    "type": "boolean"
+                },
+                "shift": {
+                    "$ref": "#/$defs/FeatureShiftSpec"
+                },
+                "drift_override": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/FeatureDriftOverride"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null
+                }
+            },
+            "title": "FeatureSchemaEntry",
+            "type": "object"
+        },
+        "FeatureShiftSpec": {
+            "additionalProperties": false,
+            "description": "Synthetic production distribution-shift parameters for one feature.",
+            "properties": {
+                "kind": {
+                    "default": "none",
+                    "description": "Type of shift applied during production simulation.",
+                    "enum": [
+                        "none",
+                        "additive_normal",
+                        "multiplicative_normal",
+                        "additive_poisson"
+                    ],
+                    "title": "Kind",
+                    "type": "string"
+                },
+                "loc": {
+                    "default": 0.0,
+                    "description": "Mean/location for normal shifts.",
+                    "title": "Loc",
+                    "type": "number"
+                },
+                "scale": {
+                    "default": 0.0,
+                    "description": "Standard deviation for normal shifts.",
+                    "minimum": 0.0,
+                    "title": "Scale",
+                    "type": "number"
+                },
+                "lam": {
+                    "default": 0.0,
+                    "description": "Lambda rate parameter for Poisson shifts.",
+                    "minimum": 0.0,
+                    "title": "Lam",
+                    "type": "number"
+                }
+            },
+            "title": "FeatureShiftSpec",
+            "type": "object"
+        },
+        "HealthScoringConfig": {
+            "additionalProperties": false,
+            "description": "Composite model-health penalty weights and status thresholds.",
+            "properties": {
+                "drift_max_penalty": {
+                    "default": 40.0,
+                    "maximum": 100.0,
+                    "minimum": 0.0,
+                    "title": "Drift Max Penalty",
+                    "type": "number"
+                },
+                "anomaly_max_penalty": {
+                    "default": 20.0,
+                    "maximum": 100.0,
+                    "minimum": 0.0,
+                    "title": "Anomaly Max Penalty",
+                    "type": "number"
+                },
+                "anomaly_multiplier": {
+                    "default": 0.25,
+                    "maximum": 10.0,
+                    "minimum": 0.0,
+                    "title": "Anomaly Multiplier",
+                    "type": "number"
+                },
+                "uncertainty_max_penalty": {
+                    "default": 25.0,
+                    "maximum": 100.0,
+                    "minimum": 0.0,
+                    "title": "Uncertainty Max Penalty",
+                    "type": "number"
+                },
+                "uncertainty_multiplier": {
+                    "default": 0.3,
+                    "maximum": 10.0,
+                    "minimum": 0.0,
+                    "title": "Uncertainty Multiplier",
+                    "type": "number"
+                },
+                "high_risk_max_penalty": {
+                    "default": 15.0,
+                    "maximum": 100.0,
+                    "minimum": 0.0,
+                    "title": "High Risk Max Penalty",
+                    "type": "number"
+                },
+                "high_risk_multiplier": {
+                    "default": 1.5,
+                    "maximum": 20.0,
+                    "minimum": 0.0,
+                    "title": "High Risk Multiplier",
+                    "type": "number"
+                },
+                "healthy_min_score": {
+                    "default": 85.0,
+                    "maximum": 100.0,
+                    "minimum": 0.0,
+                    "title": "Healthy Min Score",
+                    "type": "number"
+                },
+                "watch_min_score": {
+                    "default": 70.0,
+                    "maximum": 100.0,
+                    "minimum": 0.0,
+                    "title": "Watch Min Score",
+                    "type": "number"
+                },
+                "degraded_min_score": {
+                    "default": 50.0,
+                    "maximum": 100.0,
+                    "minimum": 0.0,
+                    "title": "Degraded Min Score",
+                    "type": "number"
+                },
+                "score_round_digits": {
+                    "default": 2,
+                    "maximum": 6,
+                    "minimum": 0,
+                    "title": "Score Round Digits",
+                    "type": "integer"
+                },
+                "metric_round_digits": {
+                    "default": 4,
+                    "maximum": 8,
+                    "minimum": 1,
+                    "title": "Metric Round Digits",
+                    "type": "integer"
+                },
+                "top_root_causes_limit": {
+                    "default": 5,
+                    "maximum": 50,
+                    "minimum": 1,
+                    "title": "Top Root Causes Limit",
+                    "type": "integer"
+                },
+                "scoring_note": {
+                    "default": "Heuristic monitoring score; retraining requires review and labeled validation, not automatic deployment.",
+                    "title": "Scoring Note",
+                    "type": "string"
+                }
+            },
+            "title": "HealthScoringConfig",
+            "type": "object"
+        },
+        "LoggingConfig": {
+            "additionalProperties": false,
+            "description": "Structured logging and rotation configuration.",
+            "properties": {
+                "level": {
+                    "default": "INFO",
+                    "enum": [
+                        "DEBUG",
+                        "INFO",
+                        "WARNING",
+                        "ERROR",
+                        "CRITICAL"
+                    ],
+                    "title": "Level",
+                    "type": "string"
+                },
+                "format": {
+                    "default": "%(asctime)s %(levelname)s %(name)s: %(message)s",
+                    "title": "Format",
+                    "type": "string"
+                },
+                "date_format": {
+                    "default": "%Y-%m-%dT%H:%M:%S%z",
+                    "title": "Date Format",
+                    "type": "string"
+                },
+                "json_logs": {
+                    "default": false,
+                    "title": "Json Logs",
+                    "type": "boolean"
+                },
+                "log_to_file": {
+                    "default": false,
+                    "title": "Log To File",
+                    "type": "boolean"
+                },
+                "log_file_path": {
+                    "default": "logs/sentinelml.log",
+                    "title": "Log File Path",
+                    "type": "string"
+                },
+                "max_bytes": {
+                    "default": 10485760,
+                    "maximum": 1073741824,
+                    "minimum": 1024,
+                    "title": "Max Bytes",
+                    "type": "integer"
+                },
+                "backup_count": {
+                    "default": 5,
+                    "maximum": 100,
+                    "minimum": 0,
+                    "title": "Backup Count",
+                    "type": "integer"
+                },
+                "include_timestamps": {
+                    "default": true,
+                    "title": "Include Timestamps",
+                    "type": "boolean"
+                },
+                "redact_sensitive_fields": {
+                    "default": true,
+                    "title": "Redact Sensitive Fields",
+                    "type": "boolean"
+                }
+            },
+            "title": "LoggingConfig",
+            "type": "object"
+        },
+        "ObservabilityConfig": {
+            "additionalProperties": false,
+            "description": "Metrics export and tracing integration settings.",
+            "properties": {
+                "prometheus_enabled": {
+                    "default": false,
+                    "title": "Prometheus Enabled",
+                    "type": "boolean"
+                },
+                "prometheus_port": {
+                    "default": 9090,
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "title": "Prometheus Port",
+                    "type": "integer"
+                },
+                "prometheus_prefix": {
+                    "default": "sentinelml",
+                    "minLength": 1,
+                    "title": "Prometheus Prefix",
+                    "type": "string"
+                },
+                "trace_enabled": {
+                    "default": false,
+                    "title": "Trace Enabled",
+                    "type": "boolean"
+                },
+                "service_name": {
+                    "default": "sentinelml",
+                    "minLength": 1,
+                    "title": "Service Name",
+                    "type": "string"
+                },
+                "environment": {
+                    "default": "development",
+                    "enum": [
+                        "development",
+                        "staging",
+                        "production",
+                        "test"
+                    ],
+                    "title": "Environment",
+                    "type": "string"
+                },
+                "emit_feature_histograms": {
+                    "default": false,
+                    "title": "Emit Feature Histograms",
+                    "type": "boolean"
+                },
+                "emit_latency_buckets": {
+                    "default": true,
+                    "title": "Emit Latency Buckets",
+                    "type": "boolean"
+                }
+            },
+            "title": "ObservabilityConfig",
+            "type": "object"
+        },
+        "PathsConfig": {
+            "additionalProperties": false,
+            "description": "Filesystem locations for datasets, trained artifacts, and reports.",
+            "properties": {
+                "data_dir": {
+                    "default": "data",
+                    "description": "Directory containing input datasets.",
+                    "title": "Data Dir",
+                    "type": "string"
+                },
+                "models_dir": {
+                    "default": "models",
+                    "description": "Directory for trained models and reports.",
+                    "title": "Models Dir",
+                    "type": "string"
+                },
+                "reference_csv": {
+                    "default": "data/reference.csv",
+                    "description": "Reference dataset CSV path.",
+                    "title": "Reference Csv",
+                    "type": "string"
+                },
+                "production_csv": {
+                    "default": "data/production.csv",
+                    "description": "Production dataset CSV path.",
+                    "title": "Production Csv",
+                    "type": "string"
+                },
+                "baseline_model_joblib": {
+                    "default": "models/baseline_model.joblib",
+                    "description": "Serialized baseline model (joblib).",
+                    "title": "Baseline Model Joblib",
+                    "type": "string"
+                },
+                "baseline_model_json": {
+                    "default": "models/baseline_model.json",
+                    "description": "XGBoost native JSON booster path.",
+                    "title": "Baseline Model Json",
+                    "type": "string"
+                },
+                "baseline_metrics_json": {
+                    "default": "models/baseline_metrics.json",
+                    "description": "Held-out baseline metrics JSON path.",
+                    "title": "Baseline Metrics Json",
+                    "type": "string"
+                },
+                "drift_report_json": {
+                    "default": "models/drift_report.json",
+                    "description": "Feature drift report JSON path.",
+                    "title": "Drift Report Json",
+                    "type": "string"
+                },
+                "production_analysis_csv": {
+                    "default": "models/production_analysis.csv",
+                    "description": "Scored production analysis CSV path.",
+                    "title": "Production Analysis Csv",
+                    "type": "string"
+                },
+                "root_cause_report_json": {
+                    "default": "models/root_cause_report.json",
+                    "description": "SHAP root-cause report JSON path.",
+                    "title": "Root Cause Report Json",
+                    "type": "string"
+                },
+                "model_health_report_json": {
+                    "default": "models/model_health_report.json",
+                    "description": "Composite model-health JSON path.",
+                    "title": "Model Health Report Json",
+                    "type": "string"
+                },
+                "high_risk_export_csv": {
+                    "default": "models/high_risk_observations.csv",
+                    "description": "CSV export path for HIGH-risk rows.",
+                    "title": "High Risk Export Csv",
+                    "type": "string"
+                },
+                "pipeline_manifest_json": {
+                    "default": "models/pipeline_manifest.json",
+                    "description": "Last pipeline run manifest JSON path.",
+                    "title": "Pipeline Manifest Json",
+                    "type": "string"
+                }
+            },
+            "title": "PathsConfig",
+            "type": "object"
+        },
+        "PipelineConfig": {
+            "additionalProperties": false,
+            "description": "Execution controls for the end-to-end monitoring pipeline.",
+            "properties": {
+                "fail_fast": {
+                    "default": true,
+                    "title": "Fail Fast",
+                    "type": "boolean"
+                },
+                "auto_generate_data": {
+                    "default": true,
+                    "title": "Auto Generate Data",
+                    "type": "boolean"
+                },
+                "auto_train_model": {
+                    "default": true,
+                    "title": "Auto Train Model",
+                    "type": "boolean"
+                },
+                "skip_drift": {
+                    "default": false,
+                    "title": "Skip Drift",
+                    "type": "boolean"
+                },
+                "skip_anomaly": {
+                    "default": false,
+                    "title": "Skip Anomaly",
+                    "type": "boolean"
+                },
+                "skip_explainability": {
+                    "default": false,
+                    "title": "Skip Explainability",
+                    "type": "boolean"
+                },
+                "skip_health": {
+                    "default": false,
+                    "title": "Skip Health",
+                    "type": "boolean"
+                },
+                "dry_run": {
+                    "default": false,
+                    "title": "Dry Run",
+                    "type": "boolean"
+                },
+                "atomic_writes": {
+                    "default": true,
+                    "title": "Atomic Writes",
+                    "type": "boolean"
+                },
+                "save_run_manifest": {
+                    "default": true,
+                    "title": "Save Run Manifest",
+                    "type": "boolean"
+                },
+                "verbose": {
+                    "default": true,
+                    "title": "Verbose",
+                    "type": "boolean"
+                }
+            },
+            "title": "PipelineConfig",
+            "type": "object"
+        },
+        "RetrainingPolicyConfig": {
+            "additionalProperties": false,
+            "description": "Hard threshold rules that trigger retraining review recommendations.",
+            "properties": {
+                "enabled": {
+                    "default": true,
+                    "title": "Enabled",
+                    "type": "boolean"
+                },
+                "max_drift_ratio": {
+                    "default": 0.4,
+                    "maximum": 1.0,
+                    "minimum": 0.0,
+                    "title": "Max Drift Ratio",
+                    "type": "number"
+                },
+                "max_anomaly_rate": {
+                    "default": 0.1,
+                    "maximum": 1.0,
+                    "minimum": 0.0,
+                    "title": "Max Anomaly Rate",
+                    "type": "number"
+                },
+                "max_uncertainty_rate": {
+                    "default": 0.1,
+                    "maximum": 1.0,
+                    "minimum": 0.0,
+                    "title": "Max Uncertainty Rate",
+                    "type": "number"
+                },
+                "max_high_risk_rate": {
+                    "default": 0.02,
+                    "maximum": 1.0,
+                    "minimum": 0.0,
+                    "title": "Max High Risk Rate",
+                    "type": "number"
+                },
+                "min_health_score": {
+                    "default": 70.0,
+                    "maximum": 100.0,
+                    "minimum": 0.0,
+                    "title": "Min Health Score",
+                    "type": "number"
+                },
+                "require_manual_review": {
+                    "default": true,
+                    "title": "Require Manual Review",
+                    "type": "boolean"
+                },
+                "min_cooldown_hours": {
+                    "default": 24,
+                    "maximum": 8760,
+                    "minimum": 0,
+                    "title": "Min Cooldown Hours",
+                    "type": "integer"
+                },
+                "auto_trigger_enabled": {
+                    "default": false,
+                    "title": "Auto Trigger Enabled",
+                    "type": "boolean"
+                },
+                "severity_on_trigger": {
+                    "default": "WARNING",
+                    "enum": [
+                        "INFO",
+                        "WARNING",
+                        "CRITICAL"
+                    ],
+                    "title": "Severity On Trigger",
+                    "type": "string"
+                },
+                "drift_reason_message": {
+                    "default": "Significant drift detected across a large proportion of input features.",
+                    "title": "Drift Reason Message",
+                    "type": "string"
+                },
+                "anomaly_reason_message": {
+                    "default": "Production anomaly rate exceeded threshold.",
+                    "title": "Anomaly Reason Message",
+                    "type": "string"
+                },
+                "uncertainty_reason_message": {
+                    "default": "High prediction uncertainty exceeded threshold.",
+                    "title": "Uncertainty Reason Message",
+                    "type": "string"
+                },
+                "high_risk_reason_message": {
+                    "default": "High-risk prediction rate exceeded threshold.",
+                    "title": "High Risk Reason Message",
+                    "type": "string"
+                },
+                "health_score_reason_message": {
+                    "default": "Overall model health score fell below threshold.",
+                    "title": "Health Score Reason Message",
+                    "type": "string"
+                }
+            },
+            "title": "RetrainingPolicyConfig",
+            "type": "object"
+        },
+        "TrainingConfig": {
+            "additionalProperties": false,
+            "description": "Baseline training and evaluation workflow configuration.",
+            "properties": {
+                "target_column": {
+                    "default": "churn",
+                    "minLength": 1,
+                    "title": "Target Column",
+                    "type": "string"
+                },
+                "test_size": {
+                    "default": 0.2,
+                    "exclusiveMaximum": 0.9,
+                    "exclusiveMinimum": 0.0,
+                    "title": "Test Size",
+                    "type": "number"
+                },
+                "stratify": {
+                    "default": true,
+                    "title": "Stratify",
+                    "type": "boolean"
+                },
+                "random_state": {
+                    "default": 42,
+                    "minimum": 0,
+                    "title": "Random State",
+                    "type": "integer"
+                },
+                "min_rows": {
+                    "default": 10,
+                    "minimum": 4,
+                    "title": "Min Rows",
+                    "type": "integer"
+                },
+                "min_examples_per_class": {
+                    "default": 2,
+                    "minimum": 1,
+                    "title": "Min Examples Per Class",
+                    "type": "integer"
+                },
+                "save_joblib": {
+                    "default": true,
+                    "title": "Save Joblib",
+                    "type": "boolean"
+                },
+                "save_json_booster": {
+                    "default": true,
+                    "title": "Save Json Booster",
+                    "type": "boolean"
+                },
+                "save_metrics_report": {
+                    "default": true,
+                    "title": "Save Metrics Report",
+                    "type": "boolean"
+                },
+                "enabled_metrics": {
+                    "items": {
+                        "enum": [
+                            "accuracy",
+                            "precision",
+                            "recall",
+                            "f1",
+                            "roc_auc"
+                        ],
+                        "type": "string"
+                    },
+                    "title": "Enabled Metrics",
+                    "type": "array"
+                },
+                "xgboost": {
+                    "$ref": "#/$defs/XGBoostHyperparams"
+                }
+            },
+            "title": "TrainingConfig",
+            "type": "object"
+        },
+        "UncertaintyConfig": {
+            "additionalProperties": false,
+            "description": "Prediction probability uncertainty and row-level risk classification.",
+            "properties": {
+                "decision_threshold": {
+                    "default": 0.5,
+                    "exclusiveMaximum": 1.0,
+                    "exclusiveMinimum": 0.0,
+                    "title": "Decision Threshold",
+                    "type": "number"
+                },
+                "high_uncertainty_threshold": {
+                    "default": 0.6,
+                    "maximum": 1.0,
+                    "minimum": 0.0,
+                    "title": "High Uncertainty Threshold",
+                    "type": "number"
+                },
+                "medium_uncertainty_threshold": {
+                    "default": 0.3,
+                    "maximum": 1.0,
+                    "minimum": 0.0,
+                    "title": "Medium Uncertainty Threshold",
+                    "type": "number"
+                },
+                "probability_tolerance": {
+                    "default": 1e-06,
+                    "exclusiveMinimum": 0.0,
+                    "maximum": 0.01,
+                    "title": "Probability Tolerance",
+                    "type": "number"
+                },
+                "low_risk_label": {
+                    "default": "LOW",
+                    "minLength": 1,
+                    "title": "Low Risk Label",
+                    "type": "string"
+                },
+                "medium_risk_label": {
+                    "default": "MEDIUM",
+                    "minLength": 1,
+                    "title": "Medium Risk Label",
+                    "type": "string"
+                },
+                "high_risk_label": {
+                    "default": "HIGH",
+                    "minLength": 1,
+                    "title": "High Risk Label",
+                    "type": "string"
+                },
+                "high_risk_operator": {
+                    "default": "and",
+                    "enum": [
+                        "and",
+                        "or"
+                    ],
+                    "title": "High Risk Operator",
+                    "type": "string"
+                },
+                "compute_entropy": {
+                    "default": false,
+                    "title": "Compute Entropy",
+                    "type": "boolean"
+                },
+                "compute_margin": {
+                    "default": false,
+                    "title": "Compute Margin",
+                    "type": "boolean"
+                }
+            },
+            "title": "UncertaintyConfig",
+            "type": "object"
+        },
+        "XGBoostHyperparams": {
+            "additionalProperties": false,
+            "description": "XGBoost classifier hyperparameters for baseline model training.",
+            "properties": {
+                "n_estimators": {
+                    "default": 300,
+                    "maximum": 10000,
+                    "minimum": 1,
+                    "title": "N Estimators",
+                    "type": "integer"
+                },
+                "max_depth": {
+                    "default": 5,
+                    "maximum": 32,
+                    "minimum": 1,
+                    "title": "Max Depth",
+                    "type": "integer"
+                },
+                "learning_rate": {
+                    "default": 0.05,
+                    "exclusiveMinimum": 0.0,
+                    "maximum": 1.0,
+                    "title": "Learning Rate",
+                    "type": "number"
+                },
+                "subsample": {
+                    "default": 0.85,
+                    "exclusiveMinimum": 0.0,
+                    "maximum": 1.0,
+                    "title": "Subsample",
+                    "type": "number"
+                },
+                "colsample_bytree": {
+                    "default": 0.85,
+                    "exclusiveMinimum": 0.0,
+                    "maximum": 1.0,
+                    "title": "Colsample Bytree",
+                    "type": "number"
+                },
+                "min_child_weight": {
+                    "default": 1.0,
+                    "minimum": 0.0,
+                    "title": "Min Child Weight",
+                    "type": "number"
+                },
+                "gamma": {
+                    "default": 0.0,
+                    "minimum": 0.0,
+                    "title": "Gamma",
+                    "type": "number"
+                },
+                "reg_alpha": {
+                    "default": 0.0,
+                    "minimum": 0.0,
+                    "title": "Reg Alpha",
+                    "type": "number"
+                },
+                "reg_lambda": {
+                    "default": 1.0,
+                    "minimum": 0.0,
+                    "title": "Reg Lambda",
+                    "type": "number"
+                },
+                "scale_pos_weight": {
+                    "default": 1.0,
+                    "exclusiveMinimum": 0.0,
+                    "title": "Scale Pos Weight",
+                    "type": "number"
+                },
+                "eval_metric": {
+                    "default": "logloss",
+                    "enum": [
+                        "logloss",
+                        "auc",
+                        "aucpr",
+                        "error"
+                    ],
+                    "title": "Eval Metric",
+                    "type": "string"
+                },
+                "tree_method": {
+                    "default": "hist",
+                    "enum": [
+                        "auto",
+                        "hist",
+                        "approx",
+                        "exact"
+                    ],
+                    "title": "Tree Method",
+                    "type": "string"
+                },
+                "max_bin": {
+                    "default": 256,
+                    "maximum": 2048,
+                    "minimum": 16,
+                    "title": "Max Bin",
+                    "type": "integer"
+                },
+                "n_jobs": {
+                    "default": -1,
+                    "minimum": -1,
+                    "title": "N Jobs",
+                    "type": "integer"
+                },
+                "random_state": {
+                    "default": 42,
+                    "minimum": 0,
+                    "title": "Random State",
+                    "type": "integer"
+                }
+            },
+            "title": "XGBoostHyperparams",
+            "type": "object"
+        }
+    },
+    "additionalProperties": false,
+    "description": "Root configuration object for SentinelML.",
+    "properties": {
+        "schema_version": {
+            "default": "1.0.0",
+            "description": "Configuration schema version.",
+            "title": "Schema Version",
+            "type": "string"
+        },
+        "profile": {
+            "default": "default",
+            "description": "Active configuration profile name.",
+            "minLength": 1,
+            "title": "Profile",
+            "type": "string"
+        },
+        "description": {
+            "default": "Default SentinelML monitoring and inference configuration.",
+            "description": "Human-readable profile description.",
+            "title": "Description",
+            "type": "string"
+        },
+        "paths": {
+            "$ref": "#/$defs/PathsConfig"
+        },
+        "features": {
+            "additionalProperties": {
+                "$ref": "#/$defs/FeatureSchemaEntry"
+            },
+            "title": "Features",
+            "type": "object"
+        },
+        "data_generation": {
+            "$ref": "#/$defs/DataGenerationConfig"
+        },
+        "training": {
+            "$ref": "#/$defs/TrainingConfig"
+        },
+        "drift": {
+            "$ref": "#/$defs/DriftConfig"
+        },
+        "anomaly": {
+            "$ref": "#/$defs/AnomalyConfig"
+        },
+        "uncertainty": {
+            "$ref": "#/$defs/UncertaintyConfig"
+        },
+        "explainability": {
+            "$ref": "#/$defs/ExplainabilityConfig"
+        },
+        "health_scoring": {
+            "$ref": "#/$defs/HealthScoringConfig"
+        },
+        "retraining": {
+            "$ref": "#/$defs/RetrainingPolicyConfig"
+        },
+        "api": {
+            "$ref": "#/$defs/ApiConfig"
+        },
+        "dashboard": {
+            "$ref": "#/$defs/DashboardConfig"
+        },
+        "logging": {
+            "$ref": "#/$defs/LoggingConfig"
+        },
+        "alerting": {
+            "$ref": "#/$defs/AlertingConfig"
+        },
+        "observability": {
+            "$ref": "#/$defs/ObservabilityConfig"
+        },
+        "pipeline": {
+            "$ref": "#/$defs/PipelineConfig"
+        }
+    },
+    "title": "SentinelMLConfig",
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/Ayushdevo/SentinelML/config/sentinelml.schema.json"
+}
