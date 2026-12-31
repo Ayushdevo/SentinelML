@@ -1,17 +1,19 @@
-from pathlib import Path
-import json
 import logging
 from functools import lru_cache
 from numbers import Real
+from pathlib import Path
+from threading import RLock
+from typing import Literal
 
 import joblib
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
-from src.config import load_config
-from src.model_contracts import model_feature_order, positive_class_index
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from src.artifacts import read_json
+from src.config import load_config
+from src.model_contracts import binary_probabilities, model_feature_order, positive_class_index
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 APP_CONFIG = load_config()
@@ -27,25 +29,70 @@ app = FastAPI(
     version=API_CONFIG.version,
 )
 
+@app.middleware("http")
+async def prevent_stale_results(request, call_next):
+    response = await call_next(request)
+    if request.url.path in {"/predict", "/predict/batch", "/health", "/metrics", "/ready"}:
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 logger = logging.getLogger(__name__)
 
 
+_model_lock = RLock()
+
+
 @lru_cache(maxsize=1)
-def load_model():
-    if not MODEL_PATH.exists():
-        raise HTTPException(status_code=503, detail="Baseline model is not available")
+def _load_model_version(path, signature):
     try:
-        model = joblib.load(MODEL_PATH)
+        model = joblib.load(path)
     except Exception as exc:
         logger.exception("Unable to load the baseline model")
-        raise HTTPException(status_code=503, detail="Baseline model is unreadable") from exc
+        raise HTTPException(
+            status_code=503, detail="Baseline model is unreadable"
+        ) from exc
     if not callable(getattr(model, "predict_proba", None)):
-        raise HTTPException(status_code=503, detail="Baseline model does not support prediction")
+        raise HTTPException(
+            status_code=503, detail="Baseline model does not support prediction"
+        )
     return model
 
 
+def load_model():
+    """Reload on artifact changes while reusing unchanged models within a worker.
+
+    Deploy new artifacts with an atomic replacement. Inode and ctime are included
+    so replacements preserving mtime and file size also invalidate the cache.
+    """
+    with _model_lock:
+        path = Path(MODEL_PATH).absolute()
+        try:
+            stat = path.stat()
+        except FileNotFoundError as exc:
+            raise HTTPException(
+                status_code=503, detail="Baseline model is not available"
+            ) from exc
+        except OSError as exc:
+            raise HTTPException(
+                status_code=503, detail="Baseline model is unreadable"
+            ) from exc
+        signature = (
+            stat.st_dev,
+            stat.st_ino,
+            stat.st_size,
+            stat.st_mtime_ns,
+            stat.st_ctime_ns,
+        )
+        return _load_model_version(path, signature)
+
+
+# Preserve the existing explicit cache-reset hook used by tests and operators.
+load_model.cache_clear = _load_model_version.cache_clear
+
+
 class PredictionRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
     tenure: float
     monthly_charges: float
     usage_hours: float
@@ -64,6 +111,18 @@ class PredictionBatchRequest(BaseModel):
     )
 
 
+class HealthReport(BaseModel):
+    """Required top-level contract, shared by health reads and readiness."""
+
+    model_config = ConfigDict(strict=True, allow_inf_nan=False)
+    health_score: float = Field(ge=0, le=100)
+    health_status: Literal["HEALTHY", "WATCH", "DEGRADED", "CRITICAL"]
+    metrics: dict
+    drift: dict
+    top_high_risk_drivers: dict
+    retraining: dict
+
+
 @app.get("/")
 def root():
     return {
@@ -75,16 +134,21 @@ def root():
 @app.get("/health")
 def model_health():
     if not HEALTH_PATH.exists():
-        raise HTTPException(status_code=503, detail="Model health report is not available")
+        raise HTTPException(
+            status_code=503, detail="Model health report is not available"
+        )
     try:
-        with open(HEALTH_PATH, "r", encoding="utf-8") as file:
-            health = json.load(file)
-    except (OSError, json.JSONDecodeError) as exc:
+        health = read_json(HEALTH_PATH)
+    except (OSError, ValueError) as exc:
         raise HTTPException(
             status_code=503, detail="Model health report is unreadable"
         ) from exc
-    if not isinstance(health, dict):
-        raise HTTPException(status_code=503, detail="Invalid model health report")
+    try:
+        HealthReport.model_validate(health)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=503, detail="Invalid model health report"
+        ) from exc
 
     return health
 
@@ -92,11 +156,12 @@ def model_health():
 @app.get("/metrics")
 def baseline_metrics():
     if not METRICS_PATH.exists():
-        raise HTTPException(status_code=503, detail="Baseline metrics are not available")
+        raise HTTPException(
+            status_code=503, detail="Baseline metrics are not available"
+        )
     try:
-        with open(METRICS_PATH, "r", encoding="utf-8") as file:
-            metrics = json.load(file)
-    except (OSError, json.JSONDecodeError) as exc:
+        metrics = read_json(METRICS_PATH)
+    except (OSError, ValueError) as exc:
         raise HTTPException(
             status_code=503, detail="Baseline metrics are unreadable"
         ) from exc
@@ -107,7 +172,6 @@ def baseline_metrics():
         or any(
             isinstance(value, bool)
             or not isinstance(value, Real)
-            or not np.isfinite(value)
             or not 0 <= value <= 1
             for value in metrics.values()
         )
@@ -121,16 +185,13 @@ def readiness():
     missing = [str(path) for path in (MODEL_PATH, HEALTH_PATH) if not path.exists()]
     if missing:
         raise HTTPException(status_code=503, detail={"missing_artifacts": missing})
+    model_health()
+    model = load_model()
     try:
-        with open(HEALTH_PATH, "r", encoding="utf-8") as file:
-            report = json.load(file)
-    except (OSError, json.JSONDecodeError) as exc:
-        raise HTTPException(
-            status_code=503, detail="Model health report is unreadable"
-        ) from exc
-    if not isinstance(report, dict):
-        raise HTTPException(status_code=503, detail="Invalid model health report")
-    load_model()
+        positive_class_index(model)
+        model_feature_order(model, PredictionRequest.model_fields)
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"status": "ready"}
 
 
@@ -159,24 +220,14 @@ def _predict_records(records: list[PredictionRequest]):
     except ValueError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     try:
-        probabilities = np.asarray(model.predict_proba(input_df), dtype=float)
+        raw_probabilities = model.predict_proba(input_df)
     except Exception as exc:
         logger.exception("Model prediction failed")
         raise HTTPException(status_code=503, detail="Model prediction failed") from exc
-    if (
-        probabilities.shape != (len(records), 2)
-        or not np.isfinite(probabilities).all()
-        or np.any((probabilities < 0) | (probabilities > 1))
-        or not np.allclose(
-            probabilities.sum(axis=1),
-            1.0,
-            rtol=0,
-            atol=API_CONFIG.probability_tolerance,
-        )
-    ):
-        raise HTTPException(
-            status_code=503, detail="Model returned invalid probabilities"
-        )
+    try:
+        probabilities = binary_probabilities(raw_probabilities, len(records))
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail="Model returned invalid probabilities") from exc
     results = []
     for probability in probabilities[:, positive_index]:
         probability = float(probability)
@@ -195,3 +246,4 @@ def _predict_records(records: list[PredictionRequest]):
             }
         )
     return results
+

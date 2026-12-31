@@ -1,9 +1,12 @@
+import csv
 from numbers import Integral
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from scipy.stats import ks_2samp
+from sentinelml.drift.psi import _population_counts
+from sentinelml.drift.sanitizer import finite_real
 from src.artifacts import write_json_atomic
 
 
@@ -24,8 +27,19 @@ def calculate_psi(expected, actual, bins=10):
     PSI >= 0.25 -> Significant drift
     """
 
-    expected = np.asarray(expected, dtype=float)
-    actual = np.asarray(actual, dtype=float)
+    for sample in (expected, actual):
+        if np.ma.is_masked(sample):
+            raise ValueError("PSI samples must not contain masked values")
+        if isinstance(sample, (list, tuple)) and any(
+                isinstance(value, (bool, np.bool_)) for value in np.asarray(sample, dtype=object).flat):
+            raise ValueError("PSI samples must be numeric, not boolean")
+    expected, actual = np.asarray(expected), np.asarray(actual)
+    if expected.dtype.kind not in "iuf" or actual.dtype.kind not in "iuf":
+        raise ValueError("PSI samples must be real numeric values")
+    if np.iscomplexobj(expected) or np.iscomplexobj(actual):
+        raise ValueError("PSI samples must be real-valued")
+    expected = expected.astype(float, copy=False)
+    actual = actual.astype(float, copy=False)
     if expected.ndim != 1 or actual.ndim != 1:
         raise ValueError("PSI samples must be one-dimensional")
     if not len(expected) or not len(actual):
@@ -34,40 +48,7 @@ def calculate_psi(expected, actual, bins=10):
         raise ValueError("PSI requires finite numeric values")
     if isinstance(bins, bool) or not isinstance(bins, Integral) or bins < 2:
         raise ValueError("PSI bins must be an integer of at least two")
-    if np.min(expected) == np.max(expected) == np.min(actual) == np.max(actual):
-        return 0.0
-
-    # Quantile-based bins from reference distribution
-    breakpoints = np.unique(
-        np.quantile(
-            expected,
-            np.linspace(0, 1, bins + 1),
-        )
-    )
-
-    # Handle features with too few unique values
-    if len(breakpoints) < 3:
-        breakpoints = np.linspace(
-            min(expected.min(), actual.min()),
-            max(expected.max(), actual.max()),
-            bins + 1,
-        )
-        if breakpoints[0] == breakpoints[-1]:
-            breakpoints = np.array([breakpoints[0] - 0.5, breakpoints[0] + 0.5])
-
-    # Make sure all production values are captured
-    breakpoints[0] = -np.inf
-    breakpoints[-1] = np.inf
-
-    expected_counts, _ = np.histogram(
-        expected,
-        bins=breakpoints,
-    )
-
-    actual_counts, _ = np.histogram(
-        actual,
-        bins=breakpoints,
-    )
+    expected_counts, actual_counts = _population_counts(expected, actual, bins)
 
     expected_pct = expected_counts / len(expected)
     actual_pct = actual_counts / len(actual)
@@ -98,9 +79,9 @@ def classify_drift(
     Combine PSI magnitude with KS statistical significance.
     """
 
-    if not np.isfinite(psi) or psi < 0:
+    if not finite_real(psi) or psi < 0:
         raise ValueError("PSI must be finite and nonnegative")
-    if not np.isfinite(p_value) or not 0 <= p_value <= 1:
+    if not finite_real(p_value) or not 0 <= p_value <= 1:
         raise ValueError("KS p-value must be finite and between zero and one")
 
     if psi >= psi_high_threshold:
@@ -116,7 +97,15 @@ def classify_drift(
 
 
 def adjust_p_values_holm(p_values):
-    p_values = np.asarray(p_values, dtype=float)
+    message = "KS p-values must be a one-dimensional sequence between zero and one"
+    if np.ma.is_masked(p_values):
+        raise ValueError(message)
+    raw = np.asarray(p_values)
+    if (raw.dtype.kind not in "iuf" or
+            (isinstance(p_values, (list, tuple)) and any(
+                isinstance(value, (bool, np.bool_)) for value in np.asarray(p_values, dtype=object).flat))):
+        raise ValueError(message)
+    p_values = raw.astype(float, copy=False)
     if (
         p_values.ndim != 1
         or not np.isfinite(p_values).all()
@@ -152,6 +141,31 @@ def _adjust_p_values(p_values, method="holm"):
     raise ValueError(f"Unsupported p-value adjustment method: {method!r}")
 
 
+def read_drift_inputs(path, *, dtype=None):
+    """Inspect the original header before pandas can rename duplicate columns."""
+    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.reader(stream, strict=True)
+        try:
+            header = next((row for row in reader if row and not (len(row) == 1 and not row[0].strip())), [])
+            if not header or any(not cell.strip() for cell in header):
+                raise ValueError(f"{Path(path).name} requires a header with named columns")
+            if len(set(header)) != len(header):
+                raise ValueError(f"{Path(path).name} contains duplicate columns")
+            if any("\x00" in field for field in header):
+                raise ValueError(f"{Path(path).name} contains a NUL character in the header")
+            for row in reader:
+                if not row or (len(row) == 1 and not row[0].strip()):
+                    continue
+                if len(row) != len(header):
+                    raise ValueError(f"{Path(path).name} row {reader.line_num} does not match the header width")
+                if any("\x00" in field for field in row):
+                    raise ValueError(f"{Path(path).name} row {reader.line_num} contains a NUL character")
+        except csv.Error as exc:
+            raise ValueError(f"{Path(path).name} contains malformed CSV") from exc
+        stream.seek(0)
+        return pd.read_csv(stream, dtype=dtype)
+
+
 def detect_drift(config=None):
     drift_cfg = config.drift if config is not None else None
     target = config.training.target_column if config is not None else TARGET
@@ -167,8 +181,8 @@ def detect_drift(config=None):
         set(drift_cfg.drifted_statuses) if drift_cfg is not None else {"MODERATE", "HIGH"}
     )
 
-    reference = pd.read_csv(REFERENCE_PATH)
-    production = pd.read_csv(PRODUCTION_PATH)
+    reference = read_drift_inputs(REFERENCE_PATH)
+    production = read_drift_inputs(PRODUCTION_PATH)
     if target not in reference.columns:
         raise ValueError(f"Reference data is missing target column: {target}")
 
@@ -337,3 +351,4 @@ def detect_drift(config=None):
 
 if __name__ == "__main__":
     detect_drift()
+

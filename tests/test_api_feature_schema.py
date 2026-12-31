@@ -29,6 +29,7 @@ def test_prediction_reorders_valid_model_features(monkeypatch):
 
     class Model:
         feature_names_in_ = FEATURES[::-1]
+        classes_ = [0, 1]
 
         def predict_proba(self, frame):
             assert list(frame.columns) == self.feature_names_in_

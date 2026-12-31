@@ -1,6 +1,7 @@
 # Monitoring Contract
 
 This document defines the current meaning of SentinelML monitoring outputs.
+Also thier non-existable answer behaviour that takes large data sets to minimize the operations.
 
 ## Drift
 
@@ -50,3 +51,40 @@ report.
 ## Compatibility
 
 Changes to thresholds, report field names, or risk semantics should be documented and covered by tests because dashboards and downstream consumers may rely on them.
+
+
+## Standalone numeric drift utilities
+
+The `sentinelml.drift` helpers accept one-dimensional numeric array-like
+samples. They remove NaN and infinite observations independently from each
+sample and reject samples with no finite observations. This differs from the
+pipeline's `src.drift_detector`, which rejects nonfinite values after handling
+missing data. Filtering does not mutate the caller's input.
+
+Standalone PSI requires at least two integer buckets and a finite smoothing
+`epsilon` strictly between zero and one. Boolean configuration values are
+rejected rather than interpreted as numbers.
+
+PSI removes repeated reference quantile boundaries. When a nonconstant
+reference has too few distinct quantiles for the histogram, the standalone
+helper uses equal-width boundaries over both samples. With a constant reference,
+both PSI implementations count values below, equal to, and above the reference
+value, so a production outlier cannot hide other shifts. Identical constant
+populations return zero. Smoothed histogram probabilities are renormalized
+before scoring.
+
+The standalone `compute_ks_drift` interprets `threshold` as a significance level
+(default 0.05), not a minimum ECDF distance. It returns SciPy's two-sided KS
+`statistic` and `p_value`, and flags drift only when `p_value < threshold`.
+`critical_value` is an alpha-dependent asymptotic diagnostic; the decision uses
+the p-value. This corrects earlier false alarms on small samples. The pipeline's
+Holm-adjusted drift calculation is unchanged.
+
+
+## Standalone root-cause ranking
+
+`RootCauseExplainer` requires unique, nonempty string feature names and copies
+that sequence so later caller edits cannot relabel explanations. Attribution
+inputs must be finite, nonempty observation-by-feature matrices with the declared
+feature count; baseline and current observation counts may differ. `top_k` must
+be a positive integer; values above the feature count return all features.

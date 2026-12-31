@@ -396,10 +396,10 @@ python -m pip install -r requirements.txt
 # 🏗️ Generate Dataset
 
 ```bash
-python src/generate_data.py
+python -m src.generate_data
 ```
 
-This generates:
+Run these commands from the repository root. This generates:
 
 ```text
 data/reference.csv
@@ -413,7 +413,7 @@ Production data intentionally contains feature-distribution shifts to test Senti
 # 🤖 Train Baseline Model
 
 ```bash
-python src/train.py
+python -m src.train
 ```
 
 The trained model and baseline metrics are stored inside:
@@ -427,7 +427,7 @@ models/
 # 🔎 Run Drift Detection
 
 ```bash
-python src/drift_detector.py
+python -m src.drift_detector
 ```
 
 The resulting monitoring report is written to:
@@ -438,10 +438,39 @@ models/drift_report.json
 
 ---
 
+# Evaluate labeled model performance
+
+Evaluate saved binary predictions at a previously chosen operating threshold:
+
+```sh
+python -m src.evaluate_performance labeled_predictions.csv --threshold 0.5
+```
+
+The report includes confusion counts, precision/recall, balanced accuracy, ROC AUC and average precision when defined, plus the observed prevalence and predicted-positive rate. Add `--reference-csv reference_predictions.csv` to compare current and reference metrics at the identical threshold, with signed current-minus-reference differences. Changes may reflect population composition or sample variation; the report does not establish causation. An undefined metric is JSON null rather than an invented zero. The example threshold is illustrative; choose a threshold on validation data and keep it fixed for subsequent monitoring.
+
+Use `--group-column region --min-group-size 20` for descriptive metrics by a non-sensitive cohort column, without a reference CSV. Small cohorts are omitted from the individual breakdown, but their observations remain in the overall report. This is not a privacy guarantee or a statistical fairness conclusion; do not use identifiers as cohorts.
+
+# Evaluate probability calibration
+
+When verified outcomes become available, evaluate a saved CSV containing aligned binary
+`churn` labels and `churn_probability` predictions:
+
+```bash
+python -m src.evaluate_calibration labeled_predictions.csv --bins 10
+```
+
+The JSON report contains Brier score, equal-width expected calibration error (ECE), and
+per-bin observation counts, mean probabilities, and observed positive rates. These
+describe the supplied labeled sample; they do not measure calibration without labels,
+recalibrate the model, or prove future performance. Use `--label-column` and
+`--probability-column` for alternate header names.
+
+---
+
 # 🚨 Run Anomaly & Uncertainty Analysis
 
 ```bash
-python src/anomaly_detector.py
+python -m src.anomaly_detector
 ```
 
 Results are stored in:
@@ -455,7 +484,7 @@ models/production_analysis.csv
 # 🔬 Run Root-Cause Analysis
 
 ```bash
-python src/root_cause.py
+python -m src.root_cause
 ```
 
 The SHAP report is stored in:
@@ -469,7 +498,7 @@ models/root_cause_report.json
 # 🩺 Calculate Model Health
 
 ```bash
-python src/retraining_engine.py
+python -m src.retraining_engine
 ```
 
 The model-health report is stored in:
@@ -643,3 +672,13 @@ Portfolio: **www.ayushtiwari.tech**
 ## ⭐ SentinelML
 
 > Detect drift. Identify risky predictions. Understand why. Know when to retrain.
+
+### Generate a small, isolated monitoring dataset
+
+From the repository root:
+
+```sh
+python -m src.generate_data --output-dir /tmp/sentinel-demo --population 120 --reference-size 80 --production-size 20
+```
+
+This writes two synthetic CSVs to the chosen directory instead of overwriting the repository's demo CSVs. Production rows are resampled only from the population outside the reference partition. Use `--seed` and `--production-seed` to reproduce or vary the two stages independently.

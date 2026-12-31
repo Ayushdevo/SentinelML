@@ -1,4 +1,5 @@
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import joblib
 import numpy as np
@@ -12,7 +13,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 from sklearn.model_selection import train_test_split
-from xgboost import XGBClassifier
+from src.drift_detector import read_drift_inputs
 
 from src.artifacts import write_json_atomic
 
@@ -22,6 +23,12 @@ DATA_PATH = PROJECT_ROOT / "data" / "reference.csv"
 MODEL_DIR = PROJECT_ROOT / "models"
 
 TARGET = "churn"
+
+
+def XGBClassifier(**kwargs):
+    """Load the training dependency only when fitting is required."""
+    from xgboost import XGBClassifier as classifier
+    return classifier(**kwargs)
 
 
 def train(config=None):
@@ -42,10 +49,12 @@ def train(config=None):
         else {"accuracy", "precision", "recall", "f1", "roc_auc"}
     )
 
-    df = pd.read_csv(DATA_PATH)
+    df = read_drift_inputs(DATA_PATH)
     if target not in df:
         raise ValueError(f"Training data is missing target column: {target}")
-    if df[target].isna().any() or set(df[target].unique()) != {0, 1}:
+    if (not pd.api.types.is_numeric_dtype(df[target])
+            or pd.api.types.is_bool_dtype(df[target]) or pd.api.types.is_complex_dtype(df[target])
+            or df[target].isna().any() or set(df[target].unique()) != {0, 1}):
         raise ValueError("Training target must contain both binary classes without missing values")
     if df.empty or df.isna().any().any():
         raise ValueError("Training features must contain nonempty, complete data")
@@ -56,7 +65,8 @@ def train(config=None):
 
     X = df.drop(columns=[target])
     y = df[target]
-    if X.shape[1] == 0 or not all(pd.api.types.is_numeric_dtype(dtype) for dtype in X.dtypes):
+    if X.shape[1] == 0 or not all(pd.api.types.is_numeric_dtype(dtype)
+            and not pd.api.types.is_bool_dtype(dtype) and not pd.api.types.is_complex_dtype(dtype) for dtype in X.dtypes):
         raise ValueError("Training features must be numeric and nonempty")
     if not np.isfinite(X.to_numpy(dtype=float)).all():
         raise ValueError("Training features must be finite")
@@ -113,14 +123,19 @@ def train(config=None):
     }
     metrics = {k: v for k, v in all_metrics.items() if k in enabled_metrics}
 
-    MODEL_DIR.mkdir(exist_ok=True)
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
-    if save_joblib:
-        joblib.dump(model, MODEL_DIR / "baseline_model.joblib")
-    if save_json_booster:
-        model.get_booster().save_model(
-            MODEL_DIR / "baseline_model.json"
-        )
+    with TemporaryDirectory(dir=MODEL_DIR, prefix=".baseline-") as staging:
+        checkpoint = Path(staging) / "baseline_model.joblib"
+        booster = Path(staging) / "baseline_model.json"
+        if save_joblib:
+            joblib.dump(model, checkpoint)
+        if save_json_booster:
+            model.get_booster().save_model(booster)
+        if save_json_booster:
+            booster.replace(MODEL_DIR / booster.name)
+        if save_joblib:
+            checkpoint.replace(MODEL_DIR / checkpoint.name)
     if save_metrics_report:
         write_json_atomic(MODEL_DIR / "baseline_metrics.json", metrics)
 

@@ -25,3 +25,12 @@ def test_failed_json_serialization_preserves_existing_report_and_cleans_temp(
 
     assert output.read_text(encoding="utf-8") == '{"status": "previous"}'
     assert list(tmp_path.iterdir()) == [output]
+
+
+def test_duplicate_nested_properties_are_rejected(tmp_path):
+    from src.artifacts import read_json
+
+    path = tmp_path / "report.json"
+    path.write_text('{"feature": {"status": "STABLE", "status": "HIGH"}}', encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate JSON property: status"):
+        read_json(path)

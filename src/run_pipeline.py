@@ -15,6 +15,7 @@ from src.generate_data import build_dataset, create_production_data
 from src.retraining_engine import calculate_health
 from src.root_cause import analyze_root_causes
 from src.train import train
+from src.artifacts import write_csv_atomic
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -59,8 +60,8 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         split = config.data_generation.train_split_rows
         reference = dataset.iloc[:split].copy()
         production = create_production_data(dataset.iloc[split:], config=config)
-        reference.to_csv(reference_path, index=False)
-        production.to_csv(production_path, index=False)
+        write_csv_atomic(reference_path, reference)
+        write_csv_atomic(production_path, production)
         executed_stages.append("generate_data")
         print("Datasets generated.")
 

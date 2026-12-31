@@ -5,7 +5,9 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
-from src.model_contracts import positive_class_index
+from src.artifacts import write_csv_atomic
+from src.model_contracts import binary_probabilities, positive_class_index, model_feature_order
+from src.drift_detector import read_drift_inputs
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -25,30 +27,36 @@ def analyze_production(config=None):
     high_uncertainty_threshold = (
         unc_cfg.high_uncertainty_threshold if unc_cfg is not None else 0.60
     )
-    prob_tol = unc_cfg.probability_tolerance if unc_cfg is not None else 1e-6
     low_label = unc_cfg.low_risk_label if unc_cfg is not None else "LOW"
     medium_label = unc_cfg.medium_risk_label if unc_cfg is not None else "MEDIUM"
     high_label = unc_cfg.high_risk_label if unc_cfg is not None else "HIGH"
 
-    reference = pd.read_csv(REFERENCE_PATH)
-    production = pd.read_csv(PRODUCTION_PATH)
+    reference = read_drift_inputs(REFERENCE_PATH)
+    production = read_drift_inputs(PRODUCTION_PATH)
     model = joblib.load(MODEL_PATH)
     positive_index = positive_class_index(model)
 
-    features = list(model.feature_names_in_) if hasattr(model, "feature_names_in_") else [
+    features = model_feature_order(model, [
         column for column in reference.columns if column != target
-    ]
+    ])
     for name, frame in (("Reference", reference), ("Production", production)):
         missing = sorted(set(features) - set(frame.columns))
         if missing:
             raise ValueError(f"{name} data is missing model features: {', '.join(missing)}")
+        unexpected = sorted(set(frame.columns) - set(features) - {TARGET})
+        if unexpected:
+            raise ValueError(f"{name} data has unexpected features: {', '.join(unexpected)}")
         if frame.empty:
             raise ValueError(f"{name} data has no rows")
 
+    if not features or len(set(features)) != len(features):
+        raise ValueError("Model features must be nonempty and unique")
     X_reference = reference[features]
     X_production = production[features]
     for name, frame in (("Reference", X_reference), ("Production", X_production)):
-        if not all(pd.api.types.is_numeric_dtype(dtype) for dtype in frame.dtypes):
+        if not all(pd.api.types.is_numeric_dtype(dtype)
+                   and not pd.api.types.is_bool_dtype(dtype)
+                   and not pd.api.types.is_complex_dtype(dtype) for dtype in frame.dtypes):
             raise ValueError(f"{name} features must be numeric")
         if not np.isfinite(frame.to_numpy(dtype=float)).all():
             raise ValueError(f"{name} features contain missing or infinite values")
@@ -101,14 +109,7 @@ def analyze_production(config=None):
     # ----------------------------
     # 3. Model predictions
     # ----------------------------
-    class_probabilities = np.asarray(model.predict_proba(X_production), dtype=float)
-    if (
-        class_probabilities.shape != (len(production), 2)
-        or not np.isfinite(class_probabilities).all()
-        or np.any((class_probabilities < 0) | (class_probabilities > 1))
-        or not np.allclose(class_probabilities.sum(axis=1), 1.0, rtol=0, atol=prob_tol)
-    ):
-        raise ValueError("Model returned invalid class probabilities")
+    class_probabilities = binary_probabilities(model.predict_proba(X_production), len(production))
     probabilities = class_probabilities[:, positive_index]
 
     predictions = (
@@ -165,12 +166,7 @@ def analyze_production(config=None):
     # Save results
     # ----------------------------
 
-    OUTPUT_PATH.parent.mkdir(exist_ok=True)
-
-    production.to_csv(
-        OUTPUT_PATH,
-        index=False,
-    )
+    write_csv_atomic(OUTPUT_PATH, production)
 
     # ----------------------------
     # Summary
@@ -230,3 +226,4 @@ def analyze_production(config=None):
 
 if __name__ == "__main__":
     analyze_production()
+

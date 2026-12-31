@@ -41,3 +41,8 @@ def test_invalid_class_labels_fail_in_api_and_monitoring(tmp_path, monkeypatch, 
     ([np.int64(1), np.int64(0)], 0)])
 def test_positive_class_index_preserves_numeric_class_order(classes, index):
     assert positive_class_index(SimpleNamespace(classes_=classes)) == index
+
+
+def test_missing_class_order_cannot_be_guessed():
+    with pytest.raises(ValueError, match="binary churn classes"):
+        positive_class_index(SimpleNamespace())

@@ -1,10 +1,11 @@
-import json
 import math
 from numbers import Real
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
-from src.artifacts import write_json_atomic
+from src.artifacts import read_json, write_json_atomic
+from src.drift_detector import read_drift_inputs
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -14,18 +15,20 @@ PRODUCTION_PATH = PROJECT_ROOT / "models" / "production_analysis.csv"
 OUTPUT_PATH = PROJECT_ROOT / "models" / "model_health_report.json"
 
 
-def load_json(path):
-    with open(path, "r", encoding="utf-8") as file:
-        return json.load(file)
+def read_monitoring_report(path, label):
+    try:
+        return read_json(path)
+    except ValueError as exc:
+        raise ValueError(f"{label}: {exc}") from exc
 
 
 def calculate_health(config=None):
     hs = config.health_scoring if config is not None else None
     rt = config.retraining if config is not None else None
 
-    drift_report = load_json(DRIFT_PATH)
-    root_cause_report = load_json(ROOT_CAUSE_PATH)
-    production = pd.read_csv(PRODUCTION_PATH)
+    drift_report = read_monitoring_report(DRIFT_PATH, "Drift report")
+    root_cause_report = read_monitoring_report(ROOT_CAUSE_PATH, "Root-cause contributions report")
+    production = read_drift_inputs(PRODUCTION_PATH)
 
     total = len(production)
     if total == 0:
@@ -42,10 +45,12 @@ def calculate_health(config=None):
     if not production["prediction_risk"].isin({"LOW", "MEDIUM", "HIGH"}).all():
         raise ValueError("Production prediction_risk contains unknown or missing labels")
 
-    expected_risk = production.apply(
-        lambda row: "HIGH" if row["is_anomaly"] and row["high_uncertainty"]
-        else "MEDIUM" if row["is_anomaly"] or row["high_uncertainty"] else "LOW",
-        axis=1,
+    anomaly = production["is_anomaly"].eq(1)
+    uncertain = production["high_uncertainty"].eq(1)
+    expected_risk = np.select(
+        [anomaly & uncertain, anomaly | uncertain],
+        ["HIGH", "MEDIUM"],
+        default="LOW",
     )
     if not production["prediction_risk"].eq(expected_risk).all():
         raise ValueError("Production risk labels are inconsistent with anomaly and uncertainty flags")
@@ -215,6 +220,10 @@ def calculate_health(config=None):
     root_causes = root_cause_report.get("high_risk_root_causes", {})
     if not isinstance(root_causes, dict):
         raise ValueError("Root-cause contributions must be an object")
+    if high_risk_rate > 0 and not root_causes:
+        raise ValueError("Missing high-risk root-cause contributions for production observations")
+    if high_risk_rate == 0 and root_causes:
+        raise ValueError("Stale high-risk root-cause contributions without high-risk observations")
     for contribution in root_causes.values():
         if isinstance(contribution, bool) or not isinstance(contribution, Real):
             raise ValueError("Root-cause contributions must be finite percentages between 0 and 100")
