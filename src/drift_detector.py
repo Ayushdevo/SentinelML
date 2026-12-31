@@ -86,7 +86,14 @@ def calculate_psi(expected, actual, bins=10):
     return float(psi)
 
 
-def classify_drift(psi, p_value):
+def classify_drift(
+    psi,
+    p_value,
+    *,
+    psi_moderate_threshold=0.10,
+    psi_high_threshold=0.25,
+    ks_alpha=0.05,
+):
     """
     Combine PSI magnitude with KS statistical significance.
     """
@@ -96,13 +103,13 @@ def classify_drift(psi, p_value):
     if not np.isfinite(p_value) or not 0 <= p_value <= 1:
         raise ValueError("KS p-value must be finite and between zero and one")
 
-    if psi >= 0.25:
+    if psi >= psi_high_threshold:
         return "HIGH"
 
-    if psi >= 0.10:
+    if psi >= psi_moderate_threshold:
         return "MODERATE"
 
-    if p_value < 0.05:
+    if p_value < ks_alpha:
         return "LOW"
 
     return "STABLE"
@@ -128,24 +135,55 @@ def adjust_p_values_holm(p_values):
     return adjusted.tolist()
 
 
-def detect_drift():
+def _adjust_p_values(p_values, method="holm"):
+    if method == "holm":
+        return adjust_p_values_holm(p_values)
+    values = np.asarray(p_values, dtype=float)
+    if (
+        values.ndim != 1
+        or not np.isfinite(values).all()
+        or np.any((values < 0) | (values > 1))
+    ):
+        raise ValueError("KS p-values must be a one-dimensional sequence between zero and one")
+    if method == "bonferroni":
+        return np.minimum(1.0, values * len(values)).tolist()
+    if method == "none":
+        return values.tolist()
+    raise ValueError(f"Unsupported p-value adjustment method: {method!r}")
+
+
+def detect_drift(config=None):
+    drift_cfg = config.drift if config is not None else None
+    target = config.training.target_column if config is not None else TARGET
+    reject_unexpected = drift_cfg.reject_unexpected_columns if drift_cfg is not None else True
+    p_adjustment = drift_cfg.p_value_adjustment if drift_cfg is not None else "holm"
+    ks_alternative = drift_cfg.ks_alternative if drift_cfg is not None else "two-sided"
+    ks_method = drift_cfg.ks_method if drift_cfg is not None else "auto"
+    escalation_status = (
+        drift_cfg.missing_shift_escalation_status if drift_cfg is not None else "MODERATE"
+    )
+    round_digits = drift_cfg.round_digits if drift_cfg is not None else 6
+    drifted_statuses = (
+        set(drift_cfg.drifted_statuses) if drift_cfg is not None else {"MODERATE", "HIGH"}
+    )
+
     reference = pd.read_csv(REFERENCE_PATH)
     production = pd.read_csv(PRODUCTION_PATH)
-    if TARGET not in reference.columns:
-        raise ValueError(f"Reference data is missing target column: {TARGET}")
+    if target not in reference.columns:
+        raise ValueError(f"Reference data is missing target column: {target}")
 
     features = [
         column
         for column in reference.columns
-        if column != TARGET
+        if column != target
     ]
     if not features:
         raise ValueError("Reference data has no feature columns")
     missing = sorted(set(features) - set(production.columns))
     if missing:
         raise ValueError(f"Production data is missing features: {', '.join(missing)}")
-    unexpected = sorted(set(production.columns) - set(features) - {TARGET})
-    if unexpected:
+    unexpected = sorted(set(production.columns) - set(features) - {target})
+    if unexpected and reject_unexpected:
         raise ValueError(
             f"Production data contains unexpected columns: {', '.join(unexpected)}"
         )
@@ -159,7 +197,7 @@ def detect_drift():
         f"{'Feature':22}"
         f"{'PSI':>10}"
         f"{'KS':>10}"
-        f"{'Holm p-value':>14}"
+        f"{'Adj p-value':>14}"
         f"{'Status':>14}"
     )
 
@@ -177,14 +215,29 @@ def detect_drift():
         if ref_values.empty or prod_values.empty:
             raise ValueError(f"Feature {feature!r} has no usable samples")
 
+        thresholds = (
+            config.effective_drift_thresholds(feature)
+            if config is not None
+            else {
+                "psi_moderate_threshold": 0.10,
+                "psi_high_threshold": 0.25,
+                "ks_alpha": 0.05,
+                "missing_shift_threshold": 0.10,
+                "psi_bins": 10,
+            }
+        )
+
         psi = calculate_psi(
             ref_values,
             prod_values,
+            bins=int(thresholds["psi_bins"]),
         )
 
         ks_statistic, p_value = ks_2samp(
             ref_values,
             prod_values,
+            alternative=ks_alternative,
+            method=ks_method,
         )
 
         missing_shift = abs(
@@ -199,28 +252,40 @@ def detect_drift():
             "psi": float(psi),
             "ks_statistic": float(ks_statistic),
             "p_value": float(p_value),
+            "thresholds": thresholds,
         }
 
-    adjusted_p_values = adjust_p_values_holm(
-        [values["p_value"] for values in feature_statistics.values()]
+    adjusted_p_values = _adjust_p_values(
+        [values["p_value"] for values in feature_statistics.values()],
+        method=p_adjustment,
     )
     report = {}
     for (feature, values), adjusted_p_value in zip(
         feature_statistics.items(), adjusted_p_values
     ):
-        status = classify_drift(values["psi"], adjusted_p_value)
+        thresholds = values["thresholds"]
+        status = classify_drift(
+            values["psi"],
+            adjusted_p_value,
+            psi_moderate_threshold=float(thresholds["psi_moderate_threshold"]),
+            psi_high_threshold=float(thresholds["psi_high_threshold"]),
+            ks_alpha=float(thresholds["ks_alpha"]),
+        )
         missing_shift = values["missing_rate_shift"]
-        if missing_shift >= 0.10 and status in {"STABLE", "LOW"}:
-            status = "MODERATE"
+        if missing_shift >= float(thresholds["missing_shift_threshold"]) and status in {
+            "STABLE",
+            "LOW",
+        }:
+            status = escalation_status
 
         report[feature] = {
             "reference_count": values["reference_count"],
             "production_count": values["production_count"],
-            "reference_missing_rate": round(values["reference_missing_rate"], 6),
-            "production_missing_rate": round(values["production_missing_rate"], 6),
-            "missing_rate_shift": round(float(missing_shift), 6),
-            "psi": round(values["psi"], 6),
-            "ks_statistic": round(values["ks_statistic"], 6),
+            "reference_missing_rate": round(values["reference_missing_rate"], round_digits),
+            "production_missing_rate": round(values["production_missing_rate"], round_digits),
+            "missing_rate_shift": round(float(missing_shift), round_digits),
+            "psi": round(values["psi"], round_digits),
+            "ks_statistic": round(values["ks_statistic"], round_digits),
             "p_value": values["p_value"],
             "adjusted_p_value": adjusted_p_value,
             "status": status,
@@ -237,7 +302,7 @@ def detect_drift():
     drifted_features = [
         feature
         for feature, values in report.items()
-        if values["status"] in {"MODERATE", "HIGH"}
+        if values["status"] in drifted_statuses
     ]
 
     overall_drift = len(drifted_features) > 0
