@@ -9,19 +9,22 @@ import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
+from src.config import load_config
 from src.model_contracts import model_feature_order, positive_class_index
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+APP_CONFIG = load_config()
+API_CONFIG = APP_CONFIG.api
 MODEL_PATH = PROJECT_ROOT / "models" / "baseline_model.joblib"
 HEALTH_PATH = PROJECT_ROOT / "models" / "model_health_report.json"
 METRICS_PATH = PROJECT_ROOT / "models" / "baseline_metrics.json"
 BASELINE_METRIC_NAMES = {"accuracy", "precision", "recall", "f1", "roc_auc"}
 
 app = FastAPI(
-    title="SentinelML API",
-    description="ML prediction and model-health monitoring API",
-    version="1.0.0",
+    title=API_CONFIG.title,
+    description=API_CONFIG.description,
+    version=API_CONFIG.version,
 )
 
 logger = logging.getLogger(__name__)
@@ -55,7 +58,10 @@ class PredictionRequest(BaseModel):
 
 class PredictionBatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    predictions: list[PredictionRequest] = Field(min_length=1, max_length=100)
+    predictions: list[PredictionRequest] = Field(
+        min_length=API_CONFIG.min_batch_size,
+        max_length=API_CONFIG.max_batch_size,
+    )
 
 
 @app.get("/")
@@ -161,7 +167,12 @@ def _predict_records(records: list[PredictionRequest]):
         probabilities.shape != (len(records), 2)
         or not np.isfinite(probabilities).all()
         or np.any((probabilities < 0) | (probabilities > 1))
-        or not np.allclose(probabilities.sum(axis=1), 1.0, rtol=0, atol=1e-6)
+        or not np.allclose(
+            probabilities.sum(axis=1),
+            1.0,
+            rtol=0,
+            atol=API_CONFIG.probability_tolerance,
+        )
     ):
         raise HTTPException(
             status_code=503, detail="Model returned invalid probabilities"
@@ -169,7 +180,7 @@ def _predict_records(records: list[PredictionRequest]):
     results = []
     for probability in probabilities[:, positive_index]:
         probability = float(probability)
-        prediction = int(probability >= 0.5)
+        prediction = int(probability >= API_CONFIG.decision_threshold)
         uncertainty = float(1 - abs(probability - 0.5) * 2)
         results.append(
             {
@@ -177,7 +188,9 @@ def _predict_records(records: list[PredictionRequest]):
                 "churn_probability": round(probability, 4),
                 "uncertainty": round(uncertainty, 4),
                 "prediction_risk": (
-                    "HIGH_UNCERTAINTY" if uncertainty >= 0.60 else "NORMAL"
+                    "HIGH_UNCERTAINTY"
+                    if uncertainty >= API_CONFIG.high_uncertainty_threshold
+                    else "NORMAL"
                 ),
             }
         )
