@@ -55,10 +55,10 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
 
     if not reference_path.exists() and config.pipeline.auto_generate_data:
         reference_path.parent.mkdir(parents=True, exist_ok=True)
-        dataset = build_dataset(n_samples=config.data_generation.n_samples)
+        dataset = build_dataset(n_samples=config.data_generation.n_samples, config=config)
         split = config.data_generation.train_split_rows
         reference = dataset.iloc[:split].copy()
-        production = create_production_data(dataset.iloc[split:])
+        production = create_production_data(dataset.iloc[split:], config=config)
         reference.to_csv(reference_path, index=False)
         production.to_csv(production_path, index=False)
         executed_stages.append("generate_data")
@@ -66,7 +66,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
 
     if not model_path.exists() and config.pipeline.auto_train_model:
         print("\n[setup] Training baseline model...")
-        train()
+        train(config=config)
         executed_stages.append("train")
 
     if not config.pipeline.skip_drift and config.drift.enabled:
@@ -81,7 +81,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
 
     if not config.pipeline.skip_explainability and config.explainability.enabled:
         print("\n[3/4] Running SHAP analysis...")
-        analyze_root_causes()
+        analyze_root_causes(config=config)
         executed_stages.append("explainability")
 
     if not config.pipeline.skip_health:
