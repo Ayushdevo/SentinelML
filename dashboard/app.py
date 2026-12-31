@@ -4,11 +4,15 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from src.config import load_config
+
+APP_CONFIG = load_config()
+DASH_CONFIG = APP_CONFIG.dashboard
 
 st.set_page_config(
-    page_title="SentinelML",
-    page_icon="🛡️",
-    layout="wide",
+    page_title=DASH_CONFIG.title,
+    page_icon=DASH_CONFIG.page_icon,
+    layout=DASH_CONFIG.layout,
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -144,18 +148,17 @@ st.dataframe(
 )
 
 
-# PSI chart
+if DASH_CONFIG.show_psi_chart:
+    psi_chart = (
+        drift_df[
+            ["Feature", "PSI"]
+        ]
+        .set_index("Feature")
+    )
 
-psi_chart = (
-    drift_df[
-        ["Feature", "PSI"]
-    ]
-    .set_index("Feature")
-)
+    st.subheader("PSI by Feature")
 
-st.subheader("PSI by Feature")
-
-st.bar_chart(psi_chart)
+    st.bar_chart(psi_chart)
 
 
 st.divider()
@@ -256,7 +259,7 @@ st.subheader("HIGH-Risk Production Observations")
 
 high_risk = production[
     production["prediction_risk"] == "HIGH"
-].copy()
+].head(DASH_CONFIG.max_high_risk_rows).copy()
 
 display_columns = [
     "prediction",
@@ -276,19 +279,21 @@ available_columns = [
     if column in high_risk.columns
 ]
 
-st.dataframe(
-    high_risk[available_columns],
-    use_container_width=True,
-    hide_index=True,
-)
+if DASH_CONFIG.show_high_risk_table:
+    st.dataframe(
+        high_risk[available_columns],
+        use_container_width=True,
+        hide_index=True,
+    )
 
-st.download_button(
-    "Download HIGH-risk observations",
-    data=high_risk[available_columns].to_csv(index=False).encode("utf-8"),
-    file_name="sentinelml-high-risk-observations.csv",
-    mime="text/csv",
-    disabled=high_risk.empty,
-)
+if DASH_CONFIG.csv_export_enabled:
+    st.download_button(
+        "Download HIGH-risk observations",
+        data=high_risk[available_columns].to_csv(index=False).encode("utf-8"),
+        file_name=DASH_CONFIG.csv_export_filename,
+        mime="text/csv",
+        disabled=high_risk.empty,
+    )
 
 
 st.divider()
