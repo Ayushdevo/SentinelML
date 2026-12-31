@@ -315,7 +315,7 @@ expose_error_details = false
 
 [dashboard]
 title = "SentinelML Monitoring Dashboard"
-page_icon = "\ud83d\udee1\ufe0f"
+page_icon = "🛡️"
 layout = "wide"
 theme = "system"
 auto_refresh_seconds = 0

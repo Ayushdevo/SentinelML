@@ -163,7 +163,7 @@ def _format_toml_value(value: Any) -> str:
     if isinstance(value, (int, float)):
         return repr(value)
     if isinstance(value, str):
-        return json.dumps(value)
+        return json.dumps(value, ensure_ascii=False)
     if isinstance(value, (list, tuple)):
         return "[" + ", ".join(_format_toml_value(item) for item in value) + "]"
     raise TypeError(f"Unsupported TOML value type: {type(value).__name__}")
