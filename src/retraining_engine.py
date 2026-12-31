@@ -19,7 +19,9 @@ def load_json(path):
         return json.load(file)
 
 
-def calculate_health():
+def calculate_health(config=None):
+    hs = config.health_scoring if config is not None else None
+    rt = config.retraining if config is not None else None
 
     drift_report = load_json(DRIFT_PATH)
     root_cause_report = load_json(ROOT_CAUSE_PATH)
@@ -98,25 +100,32 @@ def calculate_health():
     # Health penalty calculation
     # ---------------------------------
 
-    drift_penalty = min(
-        drift_ratio * 40,
-        40
+    drift_max = hs.drift_max_penalty if hs is not None else 40
+    anom_max = hs.anomaly_max_penalty if hs is not None else 20
+    anom_mult = hs.anomaly_multiplier if hs is not None else 0.25
+    unc_max = hs.uncertainty_max_penalty if hs is not None else 25
+    unc_mult = hs.uncertainty_multiplier if hs is not None else 0.30
+    hr_max = hs.high_risk_max_penalty if hs is not None else 15
+    hr_mult = hs.high_risk_multiplier if hs is not None else 1.50
+    healthy_min = hs.healthy_min_score if hs is not None else 85
+    watch_min = hs.watch_min_score if hs is not None else 70
+    degraded_min = hs.degraded_min_score if hs is not None else 50
+    score_digits = hs.score_round_digits if hs is not None else 2
+    metric_digits = hs.metric_round_digits if hs is not None else 4
+    top_k = hs.top_root_causes_limit if hs is not None else 5
+    scoring_note = (
+        hs.scoring_note
+        if hs is not None
+        else (
+            "Heuristic monitoring score; retraining requires review and labeled validation, "
+            "not automatic deployment."
+        )
     )
 
-    anomaly_penalty = min(
-        anomaly_rate * 100 * 0.25,
-        20
-    )
-
-    uncertainty_penalty = min(
-        uncertainty_rate * 100 * 0.30,
-        25
-    )
-
-    high_risk_penalty = min(
-        high_risk_rate * 100 * 1.50,
-        15
-    )
+    drift_penalty = min(drift_ratio * drift_max, drift_max)
+    anomaly_penalty = min(anomaly_rate * 100 * anom_mult, anom_max)
+    uncertainty_penalty = min(uncertainty_rate * 100 * unc_mult, unc_max)
+    high_risk_penalty = min(high_risk_rate * 100 * hr_mult, hr_max)
 
     total_penalty = (
         drift_penalty
@@ -134,13 +143,13 @@ def calculate_health():
     # Health classification
     # ---------------------------------
 
-    if health_score >= 85:
+    if health_score >= healthy_min:
         health_status = "HEALTHY"
 
-    elif health_score >= 70:
+    elif health_score >= watch_min:
         health_status = "WATCH"
 
-    elif health_score >= 50:
+    elif health_score >= degraded_min:
         health_status = "DEGRADED"
 
     else:
@@ -151,32 +160,47 @@ def calculate_health():
     # ---------------------------------
 
     reasons = []
+    if rt is None or rt.enabled:
+        max_drift = rt.max_drift_ratio if rt is not None else 0.40
+        max_anom = rt.max_anomaly_rate if rt is not None else 0.10
+        max_unc = rt.max_uncertainty_rate if rt is not None else 0.10
+        max_hr = rt.max_high_risk_rate if rt is not None else 0.02
+        min_hs = rt.min_health_score if rt is not None else 70
 
-    if drift_ratio >= 0.40:
-        reasons.append(
-            "Significant drift detected across "
-            "a large proportion of input features."
-        )
+        if drift_ratio >= max_drift:
+            reasons.append(
+                rt.drift_reason_message
+                if rt is not None
+                else "Significant drift detected across a large proportion of input features."
+            )
 
-    if anomaly_rate >= 0.10:
-        reasons.append(
-            "Production anomaly rate exceeded 10%."
-        )
+        if anomaly_rate >= max_anom:
+            reasons.append(
+                rt.anomaly_reason_message
+                if rt is not None
+                else f"Production anomaly rate exceeded {max_anom:.0%}."
+            )
 
-    if uncertainty_rate >= 0.10:
-        reasons.append(
-            "High prediction uncertainty exceeded 10%."
-        )
+        if uncertainty_rate >= max_unc:
+            reasons.append(
+                rt.uncertainty_reason_message
+                if rt is not None
+                else f"High prediction uncertainty exceeded {max_unc:.0%}."
+            )
 
-    if high_risk_rate >= 0.02:
-        reasons.append(
-            "High-risk prediction rate exceeded 2%."
-        )
+        if high_risk_rate >= max_hr:
+            reasons.append(
+                rt.high_risk_reason_message
+                if rt is not None
+                else f"High-risk prediction rate exceeded {max_hr:.0%}."
+            )
 
-    if health_score < 70:
-        reasons.append(
-            "Overall model health score fell below 70."
-        )
+        if health_score < min_hs:
+            reasons.append(
+                rt.health_score_reason_message
+                if rt is not None
+                else f"Overall model health score fell below {min_hs:.0f}."
+            )
 
     retraining_recommended = (
         len(reasons) > 0
@@ -205,7 +229,7 @@ def calculate_health():
         if (isinstance(count, bool) or not isinstance(count, int)
             or count != int(production["prediction_risk"].eq("HIGH").sum())):
             raise ValueError("Root-cause observation count does not match production analysis")
-    top_root_causes = dict(sorted(root_causes.items(), key=lambda item: item[1], reverse=True)[:5])
+    top_root_causes = dict(sorted(root_causes.items(), key=lambda item: item[1], reverse=True)[:top_k])
 
     # ---------------------------------
     # Final report
@@ -213,36 +237,33 @@ def calculate_health():
 
     report = {
         "production_observations": total,
-        "scoring_note": (
-            "Heuristic monitoring score; retraining requires review and labeled validation, "
-            "not automatic deployment."
-        ),
+        "scoring_note": scoring_note,
         "health_score": round(
             health_score,
-            2,
+            score_digits,
         ),
         "health_status": health_status,
 
         "metrics": {
             "drift_ratio": round(
                 drift_ratio,
-                4,
+                metric_digits,
             ),
             "anomaly_rate": round(
                 anomaly_rate,
-                4,
+                metric_digits,
             ),
             "uncertainty_rate": round(
                 uncertainty_rate,
-                4,
+                metric_digits,
             ),
             "high_risk_rate": round(
                 high_risk_rate,
-                4,
+                metric_digits,
             ),
             "medium_risk_rate": round(
                 medium_risk_rate,
-                4,
+                metric_digits,
             ),
         },
 
