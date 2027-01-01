@@ -212,8 +212,10 @@ def serialize_config(config: SentinelMLConfig, fmt: str = "json") -> str:
 def export_config(config: SentinelMLConfig, output_path: Union[str, Path], fmt: Optional[str] = None) -> Path:
     """Write a ``SentinelMLConfig`` to disk in JSON, YAML, or TOML format."""
     path = Path(output_path)
+    chosen_fmt = (fmt or path.suffix.lstrip(".") or "json").strip().lower()
+    if chosen_fmt not in {"json", "yaml", "yml", "toml"}:
+        raise ValueError(f"Unsupported format {chosen_fmt!r}; expected json, yaml, or toml")
     path.parent.mkdir(parents=True, exist_ok=True)
-    chosen_fmt = fmt or path.suffix.lstrip(".").lower() or "json"
     if chosen_fmt == "json":
         write_json_atomic(path, config.model_dump(mode="json"))
     else:
@@ -267,6 +269,6 @@ def diff_configs(
     for key in all_keys:
         old = base_flat.get(key)
         new = cand_flat.get(key)
-        if old != new:
+        if isinstance(old, bool) != isinstance(new, bool) or old != new:
             changes[key] = {"from": old, "to": new}
     return changes
