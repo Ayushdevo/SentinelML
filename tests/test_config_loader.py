@@ -97,6 +97,22 @@ def test_diff_configs_reports_changes() -> None:
     assert changes["drift.psi_high_threshold"] == {"from": 0.25, "to": 0.15}
 
 
+def test_diff_configs_distinguishes_bool_from_int() -> None:
+    from types import SimpleNamespace
+
+    base = SimpleNamespace(model_dump=lambda mode="json": {"flag": False, "same": 1})
+    candidate = SimpleNamespace(model_dump=lambda mode="json": {"flag": 0, "same": 1})
+    changes = diff_configs(base, candidate)  # type: ignore[arg-type]
+    assert changes == {"flag": {"from": False, "to": 0}}
+
+
+def test_export_config_rejects_bad_format_before_creating_dirs(tmp_path: Path) -> None:
+    target = tmp_path / "never_created" / "cfg.ini"
+    with pytest.raises(ValueError, match="Unsupported format"):
+        export_config(SentinelMLConfig(), target)
+    assert not target.parent.exists()
+
+
 def test_export_json_schema(tmp_path: Path) -> None:
     out = export_json_schema(tmp_path / "schema.json")
     schema = json.loads(out.read_text(encoding="utf-8"))
