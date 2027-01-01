@@ -125,3 +125,20 @@ def test_anomaly_max_samples_rejects_invalid_values(bad_value: object) -> None:
 @pytest.mark.parametrize("good_value", ["auto", 1, 256, 0.5, 1.0])
 def test_anomaly_max_samples_accepts_valid_values(good_value: object) -> None:
     assert AnomalyConfig(max_samples=good_value).max_samples == good_value  # type: ignore[arg-type]
+
+
+def test_effective_drift_thresholds_merges_feature_and_drift_overrides() -> None:
+    cfg = SentinelMLConfig()
+    cfg.features["monthly_charges"].drift_override = FeatureDriftOverride(
+        ks_alpha=0.01,
+        psi_moderate_threshold=0.05,
+    )
+    cfg.drift.per_feature_overrides["monthly_charges"] = FeatureDriftOverride(
+        psi_bins=20,
+        psi_moderate_threshold=0.12,
+    )
+    eff = cfg.effective_drift_thresholds("monthly_charges")
+    assert eff["psi_bins"] == 20
+    assert eff["psi_moderate_threshold"] == 0.12
+    assert eff["ks_alpha"] == 0.01
+    assert eff["psi_high_threshold"] == 0.25

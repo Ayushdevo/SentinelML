@@ -642,35 +642,34 @@ class SentinelMLConfig(_StrictModel):
         return self
 
     def effective_drift_thresholds(self, feature_name: str) -> Dict[str, Union[int, float]]:
-        """Resolve effective drift thresholds for a feature including any overrides."""
-        override = self.drift.per_feature_overrides.get(feature_name) or (
+        """Resolve effective drift thresholds for a feature including any overrides.
+
+        Precedence (highest to lowest):
+          1. ``drift.per_feature_overrides[feature_name]``
+          2. ``features[feature_name].drift_override``
+          3. global ``drift.*`` defaults
+        """
+        drift_override = self.drift.per_feature_overrides.get(feature_name)
+        feature_override = (
             self.features[feature_name].drift_override if feature_name in self.features else None
         )
-        psi_mod = (
-            override.psi_moderate_threshold
-            if override and override.psi_moderate_threshold is not None
-            else self.drift.psi_moderate_threshold
-        )
-        psi_high = (
-            override.psi_high_threshold
-            if override and override.psi_high_threshold is not None
-            else self.drift.psi_high_threshold
-        )
-        ks_alpha = (
-            override.ks_alpha
-            if override and override.ks_alpha is not None
-            else self.drift.ks_alpha
-        )
-        missing_shift = (
-            override.missing_shift_threshold
-            if override and override.missing_shift_threshold is not None
-            else self.drift.missing_shift_threshold
-        )
-        psi_bins = (
-            override.psi_bins
-            if override and override.psi_bins is not None
-            else self.drift.psi_bins
-        )
+
+        def _pick(field: str) -> Union[int, float]:
+            if drift_override is not None:
+                val = getattr(drift_override, field)
+                if val is not None:
+                    return val
+            if feature_override is not None:
+                val = getattr(feature_override, field)
+                if val is not None:
+                    return val
+            return getattr(self.drift, field)
+
+        psi_mod = _pick("psi_moderate_threshold")
+        psi_high = _pick("psi_high_threshold")
+        ks_alpha = _pick("ks_alpha")
+        missing_shift = _pick("missing_shift_threshold")
+        psi_bins = _pick("psi_bins")
         if psi_mod >= psi_high:
             raise ValueError(
                 f"Effective drift thresholds invalid for {feature_name!r}: "
