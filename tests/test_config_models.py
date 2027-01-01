@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from src.config import (
+    AnomalyConfig,
     ApiConfig,
     DashboardConfig,
     DataGenerationConfig,
@@ -113,3 +114,14 @@ def test_effective_drift_thresholds_resolution() -> None:
     assert eff["psi_bins"] == 20
     assert eff["psi_high_threshold"] == 0.35
     assert eff["psi_moderate_threshold"] == 0.10
+
+
+@pytest.mark.parametrize("bad_value", [0, -5, 1.5, 0.0, True, False, "all"])
+def test_anomaly_max_samples_rejects_invalid_values(bad_value: object) -> None:
+    with pytest.raises(ValidationError, match="max_samples"):
+        AnomalyConfig(max_samples=bad_value)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("good_value", ["auto", 1, 256, 0.5, 1.0])
+def test_anomaly_max_samples_accepts_valid_values(good_value: object) -> None:
+    assert AnomalyConfig(max_samples=good_value).max_samples == good_value  # type: ignore[arg-type]

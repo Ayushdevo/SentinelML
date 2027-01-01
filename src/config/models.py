@@ -334,6 +334,23 @@ class AnomalyConfig(_StrictModel):
     scale_with_mean: bool = Field(default=True)
     scale_with_std: bool = Field(default=True)
 
+    @field_validator("max_samples", mode="before")
+    @classmethod
+    def _validate_max_samples(cls, value: object) -> object:
+        if value == "auto":
+            return value
+        if isinstance(value, bool):
+            raise ValueError("max_samples must be 'auto', a positive integer, or a float in (0, 1]")
+        if isinstance(value, int):
+            if value < 1:
+                raise ValueError("max_samples integer must be >= 1")
+            return value
+        if isinstance(value, float):
+            if not 0.0 < value <= 1.0:
+                raise ValueError("max_samples float must be in (0, 1]")
+            return value
+        raise ValueError("max_samples must be 'auto', a positive integer, or a float in (0, 1]")
+
 
 class UncertaintyConfig(_StrictModel):
     """Prediction probability uncertainty and row-level risk classification."""
